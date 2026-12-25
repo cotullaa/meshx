@@ -93,16 +93,38 @@
   <section id="infrastructure" class="band-dark section-pad">
     <div class="container">
       <div class="duo-grid">
-        <article class="duo-tile reveal">
+        <article class="duo-tile glass-panel reveal">
           <div class="tile-glow glow-a"></div>
+          <div class="tile-visual tile-photo">
+            <img src="assets/nat-traversal.jpg" alt="Abstract 3D frosted-glass firewall slabs pierced by glowing fiber-optic beams representing NAT traversal" loading="lazy" />
+          </div>
           <p class="section-label">NAT Traversal Pipeline</p>
           <h3>Deterministic hole punching.</h3>
           <p>AutoNAT v2 reachability probing, bounded Circuit Relay v2 reservations, and coordinated DCUtR simultaneous UDP upgrades pierce cone and symmetric NAT topologies without public IPs.</p>
           <span class="tile-stat">94.6% direct P2P upgrade rate</span>
         </article>
 
-        <article class="duo-tile reveal">
+        <article class="duo-tile glass-panel reveal">
           <div class="tile-glow glow-b"></div>
+          <div class="tile-visual" aria-hidden="true">
+            <svg viewBox="0 0 360 150" fill="none" class="viz-svg">
+              <defs>
+                <radialGradient id="vaultCore" cx="0.5" cy="0.5" r="0.5">
+                  <stop stop-color="#e0f2fe" stop-opacity="0.9" />
+                  <stop offset="0.5" stop-color="#2997ff" stop-opacity="0.35" />
+                  <stop offset="1" stop-color="#2997ff" stop-opacity="0" />
+                </radialGradient>
+              </defs>
+              <circle cx="180" cy="75" r="62" fill="url(#vaultCore)" />
+              <ellipse cx="180" cy="75" rx="58" ry="22" stroke="rgba(255,255,255,0.28)" stroke-width="1.2" transform="rotate(-18 180 75)" class="ring-spin-a" />
+              <ellipse cx="180" cy="75" rx="52" ry="20" stroke="rgba(125,211,252,0.45)" stroke-width="1.2" transform="rotate(28 180 75)" class="ring-spin-b" />
+              <circle cx="180" cy="75" r="34" stroke="rgba(255,255,255,0.18)" stroke-dasharray="3 5" />
+              <!-- Frosted hex shield core -->
+              <polygon points="180,47 204,61 204,89 180,103 156,89 156,61" fill="rgba(255,255,255,0.09)" stroke="rgba(255,255,255,0.65)" stroke-width="1.4" />
+              <rect x="172" y="72" width="16" height="13" rx="3" fill="rgba(255,255,255,0.9)" />
+              <path d="M175 72 V67 a5 5 0 0 1 10 0 V72" stroke="rgba(255,255,255,0.9)" stroke-width="2" fill="none" />
+            </svg>
+          </div>
           <p class="section-label">Resource Governance</p>
           <h3>Bounded under load.</h3>
           <p>Scoped memory, file-descriptor, and per-peer stream admission control protect edge operators from amplification and sybil floods, paired with Prometheus metrics and structured tracing.</p>
@@ -119,6 +141,42 @@
         <p class="section-label">Transport Matrix</p>
         <h2 class="display-h2">Engineered for real networks.</h2>
         <p class="lead">Select wire transports per listener or dialer without altering application handlers, stream semantics, or peer identity verification.</p>
+      </div>
+      <div class="backbone-banner reveal" aria-hidden="true">
+        <div class="backbone-overlay">
+          <span class="bb-pill">18 Global Relay PoPs</span>
+          <span class="bb-sub">Mumbai · Jamnagar · Dubai · Frankfurt · London · N. Virginia · Tokyo · Singapore</span>
+        </div>
+        <svg viewBox="0 0 1080 260" fill="none" class="backbone-svg">
+          <defs>
+            <linearGradient id="arcGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop stop-color="#38bdf8" stop-opacity="0.1" />
+              <stop offset="0.5" stop-color="#7dd3fc" stop-opacity="0.9" />
+              <stop offset="1" stop-color="#34d399" stop-opacity="0.6" />
+            </linearGradient>
+            <radialGradient id="horizonGlow" cx="0.5" cy="1" r="0.65">
+              <stop stop-color="#2997ff" stop-opacity="0.32" />
+              <stop offset="0.6" stop-color="#0ea5e9" stop-opacity="0.08" />
+              <stop offset="1" stop-color="#000000" stop-opacity="0" />
+            </radialGradient>
+          </defs>
+          <rect width="1080" height="260" fill="url(#horizonGlow)" />
+          <!-- Subtle curved globe horizon -->
+          <path d="M -60 270 Q 540 120 1140 270" stroke="rgba(255,255,255,0.22)" stroke-width="1.2" fill="rgba(255,255,255,0.025)" />
+          <path d="M -40 288 Q 540 155 1120 288" stroke="rgba(125,211,252,0.12)" stroke-width="1" fill="none" />
+          <!-- Geodesic relay arcs -->
+          <path d="M 180 205 Q 350 75 510 175" stroke="url(#arcGrad)" stroke-width="1.5" stroke-dasharray="6 8" class="arc-dash" />
+          <path d="M 510 175 Q 640 55 740 185" stroke="url(#arcGrad)" stroke-width="1.6" stroke-dasharray="8 10" class="arc-dash-slow" />
+          <path d="M 740 185 Q 845 80 935 202" stroke="url(#arcGrad)" stroke-width="1.4" stroke-dasharray="5 8" class="arc-dash" />
+          <path d="M 180 205 Q 540 15 935 202" stroke="rgba(255,255,255,0.2)" stroke-width="1" stroke-dasharray="4 10" class="arc-dash-slow" />
+          <!-- Glowing PoP hubs -->
+          <g fill="#e0f2fe">
+            <circle cx="180" cy="205" r="4" /><circle cx="180" cy="205" r="10" fill="#38bdf8" opacity="0.22" />
+            <circle cx="345" cy="182" r="3" /><circle cx="510" cy="175" r="4.5" /><circle cx="510" cy="175" r="11" fill="#7dd3fc" opacity="0.25" />
+            <circle cx="620" cy="178" r="3.2" /><circle cx="740" cy="185" r="4.5" /><circle cx="740" cy="185" r="11" fill="#34d399" opacity="0.25" />
+            <circle cx="842" cy="192" r="3.2" /><circle cx="935" cy="202" r="4" /><circle cx="935" cy="202" r="10" fill="#38bdf8" opacity="0.22" />
+          </g>
+        </svg>
       </div>
       <div class="matrix-wrap">
         <table class="matrix-table">
