@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MeshX — Promo Reel Studio</title>
+  <style>
+    :root {
+      --bg: #030408;
+      --surface: rgba(14, 16, 24, 0.72);
+      --border: rgba(255, 255, 255, 0.14);
+      --text: #f5f5f7;
+      --muted: #9898a1;
+      --cyan: #38bdf8;
+      --mint: #34d399;
+      --font: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Segoe UI', system-ui, sans-serif;
+      --mono: ui-monospace, 'SF Mono', Menlo, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(600px circle at 20% 20%, rgba(41, 151, 255, 0.16), transparent 65%),
+        radial-gradient(500px circle at 80% 80%, rgba(52, 211, 153, 0.12), transparent 65%),
+        var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px 16px 36px;
+      gap: 18px;
+    }
+    .topbar {
+      width: 100%;
+      max-width: 1040px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      background: var(--surface);
+      backdrop-filter: blur(18px);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px 18px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 15px;
+      color: #fff;
+      text-decoration: none;
+    }
+    .brand small { color: var(--muted); font-weight: 500; }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    button {
+      cursor: pointer;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 8px 16px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.06);
+      color: #fff;
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+    button:hover { transform: translateY(-1px); background: rgba(255, 255, 255, 0.12); }
+    button.active { background: rgba(56, 189, 248, 0.22); border-color: var(--cyan); color: #e0f2fe; }
+    button.primary {
+      background: linear-gradient(135deg, #ffffff, #cbd5e1);
+      color: #020617;
+      border: none;
+    }
+    button.export {
+      background: linear-gradient(135deg, #2997ff, #34d399);
+      color: #02131c;
+      border: none;
+    }
+    button:disabled { opacity: 0.55; cursor: wait; }
+
+    .stage-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+    }
+    .canvas-shell {
+      border-radius: 22px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 32px 90px rgba(0, 0, 0, 0.7);
+      background: #000;
+      max-width: 100%;
+      display: flex;
+    }
+    canvas {
+      display: block;
+      max-height: 74vh;
+      max-width: calc(100vw - 32px);
+      width: auto;
+      height: auto;
+    }
+    .progress-bar {
+      width: min(460px, 90vw);
+      height: 5px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #38bdf8, #34d399);
+    }
+    .status {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a href="/" class="brand">MeshX <small>Promo Reel Studio</small></a>
+    <div class="controls">
+      <button id="btn-916" class="active">9:16 Reel</button>
+      <button id="btn-169">16:9 Wide</button>
+      <button id="btn-play" class="primary">Pause</button>
+      <button id="btn-replay">Replay</button>
+      <button id="btn-export" class="export">Export Video (.webm)</button>
+    </div>
+  </header>
+
+  <main class="stage-wrap">
+    <div class="canvas-shell">
+      <canvas id="reel-canvas" width="1080" height="1920"></canvas>
+    </div>
+    <div class="progress-bar"><div id="prog-fill" class="progress-fill"></div></div>
+    <div id="status-text" class="status">Scene 1 / 5 · 16s Loop · Ready to export HD .webm</div>
+  </main>
+
+  <script>
+    const canvas = document.getElementById('reel-canvas');
+    const ctx = canvas.getContext('2d');
+    const progFill = document.getElementById('prog-fill');
+    const statusText = document.getElementById('status-text');
+    const btn916 = document.getElementById('btn-916');
+    const btn169 = document.getElementById('btn-169');
+    const btnPlay = document.getElementById('btn-play');
+    const btnReplay = document.getElementById('btn-replay');
+    const btnExport = document.getElementById('btn-export');
+
+    const DURATION = 16.0; // seconds
+    let elapsed = 0;
+    let playing = true;
+    let exporting = false;
+    let lastTs = performance.now();
+
+    // Fibonacci sphere points for Scene 1 & Finale
+    const N = 68;
+    const spherePts = [];
+    const golden = Math.PI * (3 - Math.sqrt(5));
+    for (let i = 0; i < N; i++) {
+      const y = 1 - (i / (N - 1)) * 2;
+      const r = Math.sqrt(1 - y * y);
+      const th = golden * i;
+      spherePts.push({ x: Math.cos(th) * r, y, z: Math.sin(th) * r });
+    }
+
+    const easeOut = (t) => 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3);
+    const easeInOut = (t) => {
+      const x = Math.max(0, Math.min(1, t));
+      return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+    };
+
+    function roundRectPath(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function drawOrb(cx, cy, radius, angle, alpha) {
+      const cosA = Math.cos(angle);
+      const sinA = Math.sin(angle);
+      const proj = spherePts.map((p) => {
+        const rx = p.x * cosA - p.z * sinA;
+        const rz0 = p.x * sinA + p.z * cosA;
+        const ry = p.y * 0.94 - rz0 * 0.34;
+        const rz = p.y * 0.34 + rz0 * 0.94;
+        const s = 2.6 / (3.4 - rz);
+        return { x: cx + rx * radius * s, y: cy + ry * radius * s, z: rz };
+      });
+      for (let i = 0; i < proj.length; i++) {
+        for (let j = i + 1; j < proj.length; j++) {
+          const d = Math.hypot(proj[i].x - proj[j].x, proj[i].y - proj[j].y);
+          if (d < radius * 0.62) {
+            const depth = (proj[i].z + proj[j].z + 2) / 4;
+            ctx.strokeStyle = `rgba(125,211,252,${(1 - d / (radius * 0.62)) * (0.08 + depth * 0.24) * alpha})`;
+            ctx.lineWidth = Math.max(1.2, radius * 0.004);
+            ctx.beginPath();
+            ctx.moveTo(proj[i].x, proj[i].y);
+            ctx.lineTo(proj[j].x, proj[j].y);
+            ctx.stroke();
+          }
+        }
+      }
+      proj.forEach((p) => {
+        const depth = (p.z + 1) / 2;
+        ctx.fillStyle = `rgba(255,255,255,${(0.2 + depth * 0.72) * alpha})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, radius * (0.006 + depth * 0.008), 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+
+    function render(t) {
+      const W = canvas.width;
+      const H = canvas.height;
+      const unit = Math.min(W, H);
+      const isPortrait = H > W;
+
+      // Deep cinematic background
+      ctx.fillStyle = '#02040a';
+      ctx.fillRect(0, 0, W, H);
+
+      // Ambient drifting glow
+      const gx = W * (0.5 + Math.sin(t * 0.45) * 0.16);
+      const gy = H * (0.48 + Math.cos(t * 0.35) * 0.12);
+      const bgGrad = ctx.createRadialGradient(gx, gy, unit * 0.05, gx, gy, unit * 0.9);
+      bgGrad.addColorStop(0, 'rgba(41,151,255,0.22)');
+      bgGrad.addColorStop(0.55, 'rgba(52,211,153,0.06)');
+      bgGrad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      const sceneIdx = Math.min(4, Math.floor(t / 3.2));
+      const st = (t - sceneIdx * 3.2) / 3.2; // 0..1 inside scene
+      const fadeIn = easeOut(st / 0.18);
+      const fadeOut = st > 0.84 ? 1 - easeInOut((st - 0.84) / 0.16) : 1;
+      const alpha = fadeIn * fadeOut;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      // ---------- SCENE 1: BRAND DROP ----------
+      if (sceneIdx === 0) {
+        drawOrb(W / 2, H / 2, unit * (0.34 + st * 0.05), t * 0.65, 0.95);
+        const yOff = (1 - easeOut(st * 1.8)) * unit * 0.06;
+        ctx.fillStyle = '#93c5fd';
+        ctx.font = `600 ${Math.round(unit * 0.026)}px ${getComputedStyle(document.body).fontFamily}`;
+        ctx.fillText('MESHX PROTOCOL ENGINE v2.5.0', W / 2, H / 2 - unit * 0.17 + yOff);
+
+        const titleGrad = ctx.createLinearGradient(0, H / 2 - unit * 0.1, 0, H / 2 + unit * 0.1);
+        titleGrad.addColorStop(0, '#ffffff');
+        titleGrad.addColorStop(1, '#9ca3af');
+        ctx.fillStyle = titleGrad;
+        ctx.font = `800 ${Math.round(unit * 0.18)}px ${getComputedStyle(document.body).fontFamily}`;
+        ctx.fillText('MeshX', W / 2, H / 2 + yOff);
+
+        ctx.fillStyle = 'rgba(245,245,247,0.88)';
+        ctx.font = `500 ${Math.round(unit * 0.04)}px ${getComputedStyle(document.body).fontFamily}`;
+        ctx.fillText('Zero-trust transport. Deterministic routing.', W / 2, H / 2 + unit * 0.13 + yOff);
+      }
+
+      // ---------- SCENE 2: 5-LAYER STACK ----------
+      if (sceneIdx === 1) {
+        ctx.fillStyle = '#7dd3fc';
+        ctx.font = `700 ${Math.round(unit * 0.025)}px ${getComputedStyle(document.body).fontFamily}`;
+        ctx.fillText('MODULAR ARCHITECTURE', W / 2, H * 0.19);
+        ctx.fillStyle = '#fff';
+        ctx.font = `800 ${Math.round(unit * 0.07)}px ${getComputedStyle(document.body).fontFamily}`;
+        ctx.fillText('Five layers. One fabric.', W / 2, H * 0.255);
+
+        const layers = [
+          ['L1', 'QUIC v1 · WebTransport', '0-RTT · HTTP/3'],
+          ['L2', 'Noise XX · mxcap_ ACL', 'Ed25519 Mutual Auth'],
+          ['L3', 'Yamux · Telemetry Meter', 'Atomic Usage Quotas'],
+          ['L4', 'Kademlia DHT · Policy', 'Geo-Fenced Routing'],
+          ['L5', 'GossipSub · Offline Mailbox', 'Store & Forward'],
+        ];
+        const cardW = isPortrait ? W * 0.84 : W * 0.56;
+        const cardH = isPortrait ? H * 0.088 : H * 0.095;
+        const gap = isPortrait ? H * 0.022 : H * 0.02;
+        const startY = H * 0.33;
+
+        layers.forEach(([num, title, sub], i) => {
+          const lp = easeOut((st - i * 0.08) * 2.4);
+          const x = (W - cardW) / 2 + (1 - lp) * (i % 2 === 0 ? -90 : 90);
+          const y = startY + i * (cardH + gap);
+          ctx.save();
+          ctx.globalAlpha = alpha * lp;
+          roundRectPath(x, y, cardW, cardH, 22);
+          ctx.fillStyle = 'rgba(255,255,255,0.08)';
+          ctx.fill();
+          ctx.strokeStyle = i === 1 ? 'rgba(56,189,248,0.65)' : 'rgba(255,255,255,0.18)';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          ctx.textAlign = 'left';
+          ctx.fillStyle = '#38bdf8';
+          ctx.font = `700 ${Math.round(unit * 0.026)}px ui-monospace, monospace`;
+          ctx.fillText(num, x + 28, y + cardH * 0.5);
+          ctx.fillStyle = '#fff';
+          ctx.font = `700 ${Math.round(unit * 0.032)}px ${getComputedStyle(document.body).fontFamily}`;
+          ctx.fillText(title, x + 88, y + cardH * 0.42);
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = `500 ${Math.round(unit * 0.022)}px ui-monospace, monospace`;
+          ctx.fillText(sub, x + 88, y + cardH * 0.72);
+          ctx.restore();
+        });
+      }
+
+      // ---------- SCENE 3: NAT TRAVERSAL HOLE PUNCH ----------
+      if (sceneIdx === 2) {
+        ctx.fillStyle = '#34d399';
+        ctx.font = `700 ${Math.round(unit * 0.025)}px ${getComputedStyle(document.body).fontFamily}`;
+        ctx.fillText('NAT TRAVERSAL PIPELINE', W / 2, H * 0.21);
+        ctx.fillStyle = '#fff';
+        ctx.font = `800 ${Math.round(unit * 0.068)}px ${getComputedStyle(document.body).fontFamily}`;
+        ctx.fillText('Pierce every firewall.', W / 2, H * 0.275);
+
+        const cy = H * 0.52;
+        const beamLen = easeOut(st * 1.6);
+        const x0 = W * 0.12;
+        const x1 = W * 0.88;
+        const bx = x0 + (x1 - x0) * beamLen;
+
+        // Firewall glass slabs
+        [0.34, 0.5, 0.66].forEach((frac, i) => {
+          const sx = W * frac;
+          roundRectPath(sx - 18, cy - unit * 0.15, 36, unit * 0.3, 12);
+          ctx.fillStyle = 'rgba(255,255,255,0.08)';
+          ctx.fill();
+          ctx.strokeStyle = beamLen > frac - 0.1 ? 'rgba(125,211,252,0.75)' : 'rgba(255,255,255,0.22)';
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+        });
+
+        // Piercing laser beam
+        const bGrad = ctx.createLinearGradient(x0, cy, x1, cy);
+        bGrad.addColorStop(0, '#38bdf8');
+        bGrad.addColorStop(0.6, '#bae6fd');
+        bGrad.addColorStop(1, '#34d399');
+        ctx.strokeStyle = bGrad;
+        ctx.lineWidth = 7;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x0, cy);
+        ctx.lineTo(bx, cy);
+        ctx.stroke();
+
+        // Count-up stat
+        const pct = (94.6 * easeOut(st * 1.5)).toFixed(1);
+        ctx.fillStyle = '#fff';
+        ctx.font = `800 ${Math.round(unit * 0.13)}px ${getComputedStyle(document.body).fontFamily}`;
+        ctx.fillText(`${pct}%`, W / 2, H * 0.74);
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = `500 ${Math.round(unit * 0.03)}px ${getComputedStyle(document.body).fontFamily}`;
+        ctx.fillText('Direct DCUtR UDP Upgrade Rate', W / 2, H * 0.795);
+      }
+
+      // ---------- SCENE 4: 18 GLOBAL POPS ----------
+      if (sceneIdx === 3) {
+        ctx.fillStyle = '#7dd3fc';
+        ctx.font = `700 ${Math.round(unit * 0.025)}px ${getComputedStyle(document.body).fontFamily}`;
+        ctx.fillText('GLOBAL RELAY BACKBONE', W / 2, H * 0.19);
+        ctx.fillStyle = '#fff';
+        ctx.font = `800 ${Math.round(unit * 0.085)}px ${getComputedStyle(document.body).fontFamily}`;
+        ctx.fillText('18 Anycast PoPs', W / 2, H * 0.27);
+        ctx.fillStyle = '#34d399';
+        ctx.font = `700 ${Math.round(unit * 0.036)}px ui-monospace, monospace`;
+        ctx.fillText('18.4ms Avg Edge RTT', W / 2, H * 0.34);
+
+        const baseY = H * 0.74;
+        ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(0, baseY + 60);
+        ctx.quadraticCurveTo(W / 2, baseY - unit * 0.24, W, baseY + 60);
+        ctx.stroke();
+
+        const hubs = [
+          [0.14, 'SFO'], [0.27, 'IAD'], [0.43, 'LHR'], [0.51, 'FRA'],
+          [0.62, 'DXB'], [0.71, 'BOM'], [0.80, 'SIN'], [0.89, 'HND'],
+        ];
+        hubs.forEach(([fx, label], i) => {
+          const hx = W * fx;
+          const hy = baseY - Math.sin(fx * Math.PI) * unit * 0.11;
+          if (i < hubs.length - 1) {
+            const [nx] = hubs[i + 1];
+            const nxp = W * nx;
+            const nyp = baseY - Math.sin(nx * Math.PI) * unit * 0.11;
+            ctx.strokeStyle = 'rgba(56,189,248,0.5)';
+            ctx.lineWidth = 2.5;
+            ctx.setLineDash([10, 12]);
+            ctx.lineDashOffset = -t * 90;
+            ctx.beginPath();
+            ctx.moveTo(hx, hy);
+            ctx.quadraticCurveTo((hx + nxp) / 2, Math.min(hy, nyp) - unit * 0.14, nxp, nyp);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+          ctx.fillStyle = '#38bdf8';
+          ctx.beginPath();
+          ctx.arc(hx, hy, 12, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fff';
+          ctx.font = `700 ${Math.round(unit * 0.021)}px ui-monospace, monospace`;
+          ctx.fillText(label, hx, hy + 34);
+        });
+      }
+
+      // ---------- SCENE 5: GO SDK & CTA ----------
+      if (sceneIdx === 4) {
+        drawOrb(W / 2, H * 0.34, unit * 0.2, t * 0.7, 0.55);
+        ctx.fillStyle = '#fff';
+        ctx.font = `800 ${Math.round(unit * 0.11)}px ${getComputedStyle(document.body).fontFamily}`;
+        ctx.fillText('MeshX', W / 2, H * 0.34);
+
+        const boxW = isPortrait ? W * 0.86 : W * 0.62;
+        const boxH = unit * 0.14;
+        const bx = (W - boxW) / 2;
+        const by = H * 0.49;
+        roundRectPath(bx, by, boxW, boxH, 20);
+        ctx.fillStyle = 'rgba(10,12,20,0.88)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(56,189,248,0.45)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        const cmd = 'go get github.com/cotullaa/meshx/sdk@v2.5.0';
+        const chars = Math.floor(easeOut(st * 1.6) * cmd.length);
+        ctx.fillStyle = '#7dd3fc';
+        ctx.font = `600 ${Math.round(unit * 0.028)}px ui-monospace, monospace`;
+        ctx.fillText(cmd.slice(0, chars), W / 2, by + boxH / 2);
+
+        ctx.fillStyle = '#34d399';
+        ctx.font = `700 ${Math.round(unit * 0.04)}px ${getComputedStyle(document.body).fontFamily}`;
+        ctx.fillText('meshxapi.netlify.app', W / 2, H * 0.73);
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = `500 ${Math.round(unit * 0.026)}px ui-monospace, monospace`;
+        ctx.fillText('github.com/cotullaa/meshx', W / 2, H * 0.785);
+      }
+
+      ctx.restore();
+
+      progFill.style.width = `${(t / DURATION) * 100}%`;
+      if (!exporting) {
+        statusText.textContent = `Scene ${sceneIdx + 1} / 5 · ${t.toFixed(1)}s / ${DURATION}s`;
+      }
+    }
+
+    function loop(now) {
+      const dt = Math.min((now - lastTs) / 1000, 0.05);
+      lastTs = now;
+      if (playing) {
+        elapsed += dt;
+        if (elapsed >= DURATION) elapsed = exporting ? DURATION : 0;
+      }
+      render(elapsed);
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+
+    btn916.addEventListener('click', () => {
+      canvas.width = 1080;
+      canvas.height = 1920;
+      btn916.classList.add('active');
+      btn169.classList.remove('active');
+    });
+    btn169.addEventListener('click', () => {
+      canvas.width = 1920;
+      canvas.height = 1080;
+      btn169.classList.add('active');
+      btn916.classList.remove('active');
+    });
+    btnPlay.addEventListener('click', () => {
+      playing = !playing;
+      btnPlay.textContent = playing ? 'Pause' : 'Play';
+    });
+    btnReplay.addEventListener('click', () => {
+      elapsed = 0;
+      playing = true;
+      btnPlay.textContent = 'Pause';
+    });
+
+    btnExport.addEventListener('click', () => {
+      if (exporting) return;
+      if (!canvas.captureStream || typeof MediaRecorder === 'undefined') {
+        statusText.textContent = 'Your browser does not support MediaRecorder canvas export.';
+        return;
+      }
+      exporting = true;
+      btnExport.disabled = true;
+      btnExport.textContent = 'Recording 16s...';
+      statusText.textContent = 'Recording full 16s HD promo reel — keep this tab open...';
+      elapsed = 0;
+      playing = true;
+      btnPlay.textContent = 'Pause';
+
+      const stream = canvas.captureStream(60);
+      const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm';
+      const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6_000_000 });
+      const chunks = [];
+      rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+      rec.onstop = () => {
+        const blob = new Blob(chunks, { type: 'video/webm' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `meshx-promo-reel-${canvas.width}x${canvas.height}.webm`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        exporting = false;
+        btnExport.disabled = false;
+        btnExport.textContent = 'Export Video (.webm)';
+        statusText.textContent = 'Export complete! Check your downloads for meshx-promo-reel.webm';
+      };
+
+      rec.start();
+      setTimeout(() => {
+        if (rec.state !== 'inactive') rec.stop();
+      }, DURATION * 1000 + 250);
+    });
+  </script>
+</body>
+</html>

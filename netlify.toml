@@ -36,6 +36,16 @@
   status = 200
 
 [[redirects]]
+  from = "/reel"
+  to = "/reel.html"
+  status = 200
+
+[[redirects]]
+  from = "/reel/"
+  to = "/reel.html"
+  status = 200
+
+[[redirects]]
   from = "/api/*"
   to = "/.netlify/functions/api/:splat"
   status = 200

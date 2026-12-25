@@ -883,6 +883,7 @@ const server = http.createServer((req, res) => {
 
   let relPath = urlObj.pathname === '/' ? 'index.html' : urlObj.pathname.replace(/^\/+/, '');
   if (relPath === 'console' || relPath === 'console/') relPath = 'console.html';
+  if (relPath === 'reel' || relPath === 'reel/') relPath = 'reel.html';
 
   const fullPath = path.resolve(__dirname, relPath);
   if (!fullPath.startsWith(__dirname) || fullPath.startsWith(DATA_DIR)) {
