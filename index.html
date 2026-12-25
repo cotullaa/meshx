@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MeshX</title>
-  <meta name="description" content="MeshX — Zero-trust routing. Infinite topology. A modular peer-to-peer networking stack engineered in Go." />
+  <title>MeshX — Zero-Trust Peer-to-Peer Networking Infrastructure</title>
+  <meta name="description" content="MeshX — Carrier-grade peer-to-peer networking infrastructure in Go. QUIC v1, WebTransport, Noise XX, Kademlia DHT, GossipSub v1.1, and 18 global relay PoPs." />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -22,10 +22,10 @@
       <nav class="nav-links">
         <a href="#overview">Overview</a>
         <a href="#stack">Architecture</a>
-        <a href="#performance">Performance</a>
-        <a href="#trace">Live Trace</a>
+        <a href="#matrix">Protocols</a>
+        <a href="#performance">Telemetry</a>
+        <a href="#trace">Diagnostics</a>
         <a href="#sdk">SDK</a>
-        <a href="#editions">Editions</a>
         <a href="/console">Console</a>
       </nav>
 
@@ -38,17 +38,18 @@
   <section id="overview" class="hero band-dark">
     <canvas id="orb-canvas" aria-hidden="true"></canvas>
     <div class="hero-inner reveal">
-      <p class="hero-kicker">MeshX Core Engine <code>v2.4</code></p>
+      <p class="hero-kicker">MeshX Protocol Engine <code>v2.4.0</code> · Enterprise P2P Fabric</p>
       <h1 class="hero-title">MeshX</h1>
-      <p class="hero-tagline">Zero-trust routing. Infinite topology.</p>
+      <p class="hero-tagline">Zero-trust transport. Deterministic routing.</p>
       <p class="hero-desc">
-        A modular peer-to-peer networking stack in Go unifying QUIC, WebTransport,
-        Noise encryption, Kademlia DHT, and GossipSub—built to traverse any NAT
-        without a central server.
+        Carrier-grade peer-to-peer networking infrastructure for distributed systems,
+        consensus networks, and edge fleets. Unified QUIC v1, WebTransport, Noise XX,
+        Kademlia DHT, and GossipSub v1.1—delivered as an embeddable Go runtime and
+        global relay backbone.
       </p>
       <div class="hero-actions">
-        <a href="#sdk" class="pill-btn solid">Start building</a>
-        <a href="#trace" class="pill-btn outline">Run handshake trace</a>
+        <a href="/console" class="pill-btn solid">Launch Console</a>
+        <a href="#stack" class="pill-btn outline">Explore Architecture</a>
       </div>
     </div>
     <a href="#stack" class="scroll-cue" aria-label="Scroll to architecture">
@@ -88,25 +89,84 @@
     </div>
   </section>
 
-  <!-- 3. Feature Duo — Pure Black Architectural Showcase -->
-  <section class="band-dark section-pad">
+  <!-- 3. Enterprise Capabilities Duo — Pure Black Showcase -->
+  <section id="infrastructure" class="band-dark section-pad">
     <div class="container">
       <div class="duo-grid">
         <article class="duo-tile reveal">
           <div class="tile-glow glow-a"></div>
-          <p class="section-label">NAT Traversal</p>
-          <h3>Through every firewall.</h3>
-          <p>AutoNAT detects reachability, Circuit Relay v2 bridges restricted peers, and DCUtR upgrades connections directly to P2P.</p>
-          <span class="tile-stat">94.6% direct punch success</span>
+          <p class="section-label">NAT Traversal Pipeline</p>
+          <h3>Deterministic hole punching.</h3>
+          <p>AutoNAT v2 reachability probing, bounded Circuit Relay v2 reservations, and coordinated DCUtR simultaneous UDP upgrades pierce cone and symmetric NAT topologies without public IPs.</p>
+          <span class="tile-stat">94.6% direct P2P upgrade rate</span>
         </article>
 
         <article class="duo-tile reveal">
           <div class="tile-glow glow-b"></div>
-          <p class="section-label">Zero-Trust Identity</p>
-          <h3>Verified by math.</h3>
-          <p>Every node carries a cryptographic Peer ID derived from its keypair. Noise XX and TLS 1.3 encrypt every byte by default.</p>
-          <span class="tile-stat">Ed25519 • Mandatory encryption</span>
+          <p class="section-label">Resource Governance</p>
+          <h3>Bounded under load.</h3>
+          <p>Scoped memory, file-descriptor, and per-peer stream admission control protect edge operators from amplification and sybil floods, paired with Prometheus metrics and structured tracing.</p>
+          <span class="tile-stat">Ed25519 mutual auth · Sub-2ms stream open</span>
         </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3b. Wire Protocol Matrix -->
+  <section id="matrix" class="band-light section-pad matrix-band">
+    <div class="container reveal">
+      <div class="center">
+        <p class="section-label">Transport Matrix</p>
+        <h2 class="display-h2">Engineered for real networks.</h2>
+        <p class="lead">Select wire transports per listener or dialer without altering application handlers, stream semantics, or peer identity verification.</p>
+      </div>
+      <div class="matrix-wrap">
+        <table class="matrix-table">
+          <thead>
+            <tr>
+              <th>Transport</th>
+              <th>Encryption</th>
+              <th>Multiplexing</th>
+              <th>HOL Blocking</th>
+              <th>Browser</th>
+              <th>Handshake RTT</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>QUIC v1</strong> <code>RFC 9000</code></td>
+              <td>TLS 1.3 (native)</td>
+              <td>Native streams</td>
+              <td><span class="badge-ok">None</span></td>
+              <td>via HTTP/3</td>
+              <td><code>0–1 RTT</code></td>
+            </tr>
+            <tr>
+              <td><strong>WebTransport</strong> <code>HTTP/3</code></td>
+              <td>TLS 1.3 (cert hash)</td>
+              <td>Native streams</td>
+              <td><span class="badge-ok">None</span></td>
+              <td><span class="badge-ok">Native</span></td>
+              <td><code>1 RTT</code></td>
+            </tr>
+            <tr>
+              <td><strong>WebSockets</strong> <code>WSS</code></td>
+              <td>Noise XX / TLS 1.3</td>
+              <td>Yamux</td>
+              <td>TCP-level</td>
+              <td><span class="badge-ok">Native</span></td>
+              <td><code>2–3 RTT</code></td>
+            </tr>
+            <tr>
+              <td><strong>TCP</strong> <code>Dual-Stack</code></td>
+              <td>Noise XX / TLS 1.3</td>
+              <td>Yamux</td>
+              <td>TCP-level</td>
+              <td>Relay only</td>
+              <td><code>2–3 RTT</code></td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     </div>
   </section>
@@ -242,12 +302,14 @@
     <div class="container footer-row">
       <span class="f-brand">MeshX</span>
       <p class="f-note">
-        MeshX — Zero-trust peer-to-peer networking fabric engineered in Go.
+        MeshX Infrastructure · Zero-trust peer-to-peer networking runtime &amp; global relay backbone.
       </p>
       <div class="f-links">
         <a href="#stack">Architecture</a>
+        <a href="#matrix">Protocols</a>
         <a href="#sdk">SDK</a>
-        <a href="#editions">Editions</a>
+        <a href="/console">Console</a>
+        <a href="https://github.com/cotullaa/meshx" target="_blank" rel="noopener">GitHub</a>
       </div>
     </div>
     <div class="container footer-legal">

@@ -227,11 +227,13 @@ document.querySelectorAll('.reveal').forEach((el) => observer.observe(el));
 // ---------- 3. Segmented Architecture Explorer ----------
 const LAYERS = {
   transport: {
-    proto: 'QUIC v1 • WebTransport • WebSockets • TCP',
-    title: 'Pluggable Transports',
-    desc: 'Dial across UDP, TCP, and browser-native connections seamlessly via multiaddr encapsulation—no app changes required.',
-    points: ['0-RTT Resumption', 'Browser Native', 'IPv4 / IPv6'],
+    proto: 'QUIC v1 (RFC 9000) • WebTransport • WSS • TCP',
+    title: 'Multi-Transport Wire Engine',
+    desc: 'Dual-stack UDP/TCP and browser-native listeners encapsulated via multiaddr. Zero-copy buffer pooling, BBR congestion control, and 0-RTT session resumption eliminate head-of-line blocking.',
+    points: ['0-RTT Tickets', 'HTTP/3 WebTransport', 'Dual-Stack IPv4/IPv6'],
     code: `node, err := meshx.New(
+    meshx.Transport(meshx.QUICTransport),
+    meshx.Transport(meshx.WebTransportTransport),
     meshx.ListenAddrStrings(
         "/ip4/0.0.0.0/udp/4001/quic-v1",
         "/ip4/0.0.0.0/udp/4001/quic-v1/webtransport",
@@ -239,43 +241,43 @@ const LAYERS = {
 )`,
   },
   security: {
-    proto: 'Noise XX • TLS 1.3 • Ed25519',
-    title: 'Zero-Trust Security',
-    desc: 'Every connection is mutually authenticated against cryptographic Peer IDs and encrypted end-to-end by default.',
-    points: ['Noise XX', 'TLS 1.3 ALPN', 'Self-Certifying IDs'],
+    proto: 'Noise_XX_25519_ChaChaPoly_SHA256 • TLS 1.3',
+    title: 'Cryptographic Transport Security',
+    desc: 'Every session performs mutual authentication bound to self-certifying Ed25519 multihash Peer IDs. Forward-secret AEAD encryption is mandatory across all dials and listeners.',
+    points: ['Noise XX Pattern', 'TLS 1.3 ALPN meshx/1.0', 'Forward Secrecy'],
     code: `node, err := meshx.New(
-    meshx.Security(noise.ID, noise.New),
-    meshx.Security(tls.ID, tls.New),
+    meshx.Security(meshx.NoiseID, meshx.NewNoise),
+    meshx.Security(meshx.TLSID, meshx.NewTLS),
 )`,
   },
   mux: {
-    proto: 'Yamux • Native QUIC Streams',
-    title: 'Stream Multiplexing',
-    desc: 'Run thousands of concurrent bidirectional streams across a single socket with zero head-of-line blocking.',
-    points: ['Flow Control', 'Resource Caps', 'Low Overhead'],
+    proto: '/meshx/mux/1.0.0 • Yamux • QUIC Streams',
+    title: 'Framed Stream Multiplexing',
+    desc: 'Multiplex thousands of concurrent bidirectional streams over a single encrypted socket with per-stream flow control windows and Resource Manager admission limits.',
+    points: ['256 KB Flow Windows', 'FD & Memory Quotas', 'Sub-2ms Stream Open'],
     code: `node, err := meshx.New(
-    meshx.Muxer("/meshx/mux/1.0.0", yamux.DefaultTransport),
-    meshx.ResourceManager(rcmgr),
+    meshx.Muxer("/meshx/mux/1.0.0", meshx.YamuxTransport),
+    meshx.WithResourceManager(rcmgr),
 )`,
   },
   routing: {
-    proto: 'Kademlia DHT • mDNS • AutoNAT',
-    title: 'Routing & Discovery',
-    desc: 'Resolve peers and content in O(log N) hops across global overlays, with instant zero-config discovery on local LANs.',
-    points: ['XOR Routing', 'AutoNAT Probing', 'Local mDNS'],
+    proto: 'Kademlia DHT (k=20, α=3) • AutoNAT v2 • mDNS',
+    title: 'Distributed Routing & Discovery',
+    desc: 'XOR-metric Kademlia overlay guarantees O(log N) peer and content resolution across dynamic churn, paired with TTL provider records, AutoNAT probing, and link-local mDNS.',
+    points: ['XOR Bucket Table', 'AutoNAT Probing', 'Provider TTL Pruning'],
     code: `dhtNode, err := meshdht.New(ctx, node,
     meshdht.Mode(meshdht.ModeAutoServer),
 )
 _ = dhtNode.Bootstrap(ctx)`,
   },
   pubsub: {
-    proto: 'GossipSub v1.1 • Topic Meshes',
-    title: 'Messaging & PubSub',
-    desc: 'Eclipse-resistant broadcast meshes featuring adaptive peer scoring, deduplication, and sub-second global fanout.',
-    points: ['Peer Scoring', 'Deduplication', 'Topic Isolation'],
-    code: `ps, _ := meshsub.NewGossipSub(ctx, node)
-topic, _ := ps.Join("meshx.events.global")
-_ = topic.Publish(ctx, []byte("ready"))`,
+    proto: 'GossipSub v1.1 (D=6, D_low=4, D_high=12)',
+    title: 'Hardened PubSub Mesh',
+    desc: 'Eclipse- and Sybil-resistant broadcast routing featuring weighted peer scoring, opportunistic mesh grafting, lazy-push IHAVE/IWANT gossip, and topic-isolated fanout.',
+    points: ['Peer Scoring Engine', 'IHAVE / IWANT Gossip', 'Message Deduplication'],
+    code: `ps, err := meshsub.NewGossipSub(ctx, node)
+topic, _ := ps.Join("meshx/telemetry/v1")
+_ = topic.Publish(ctx, []byte("peer-ready"))`,
   },
 };
 
