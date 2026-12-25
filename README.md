@@ -4,15 +4,15 @@
 
 [![MeshX SDK CI](https://github.com/cotullaa/meshx/actions/workflows/ci.yml/badge.svg)](https://github.com/cotullaa/meshx/actions/workflows/ci.yml)
 [![Go Reference](https://img.shields.io/badge/Go-1.22+-00ADD8?logo=go&logoColor=white)](./sdk)
-[![Live Site](https://img.shields.io/badge/Netlify-Live-00C7B7?logo=netlify&logoColor=white)](https://meshx-labs.netlify.app)
+[![Live Site](https://img.shields.io/badge/Netlify-Live-00C7B7?logo=netlify&logoColor=white)](https://meshxapi.netlify.app)
 
 A modular peer-to-peer networking platform engineered in Go — featuring the **MeshX Go SDK**, a sleek **Cloud Console**, **18 global PoP relay APIs**, live **GossipSub PubSub**, and a deployable **edge relay daemon**.
 
 ## Live Links
 
-- **Website:** https://meshx-labs.netlify.app
-- **Cloud Console:** https://meshx-labs.netlify.app/console
-- **API Health:** https://meshx-labs.netlify.app/api/health
+- **Website:** https://meshxapi.netlify.app
+- **Cloud Console:** https://meshxapi.netlify.app/console
+- **API Health:** https://meshxapi.netlify.app/api/health
 - **GitHub Actions CI:** https://github.com/cotullaa/meshx/actions
 
 ## Install the Go SDK
