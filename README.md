@@ -18,26 +18,28 @@ A modular peer-to-peer networking platform engineered in Go — featuring the **
 ## Install the Go SDK
 
 ```bash
-go get github.com/cotullaa/meshx/sdk@v2.4.0
+go get github.com/cotullaa/meshx/sdk@v2.5.0
 ```
 
 ```go
 package main
 
 import (
+    "context"
     "fmt"
     "github.com/cotullaa/meshx/sdk"
 )
 
 func main() {
-    node, err := meshx.New()
+    cfg := meshx.DefaultConfig("acme/sensors")
+    fabric, err := meshx.Open(context.Background(), cfg)
     if err != nil {
         panic(err)
     }
-    defer node.Close()
+    defer fabric.Close()
 
-    fmt.Println("Node ID:", node.ID())
-    fmt.Println("Addrs:", node.Addrs())
+    fmt.Println("Fabric Node:", fabric.ID())
+    fmt.Println("Namespace: ", fabric.Namespace())
 }
 ```
 
@@ -62,14 +64,18 @@ func main() {
 ├── netlify/functions/api.mjs              # Serverless API handler for Netlify Functions
 ├── Dockerfile & render.yaml               # Persistent container deployment configs
 └── sdk/
-    ├── go.mod                             # github.com/cotullaa/meshx/sdk
-    ├── meshx.go                           # Core Node facade, defaults & CloudClient
-    ├── meshdht/dht.go                     # Kademlia DHT wrapper
-    ├── meshsub/pubsub.go                  # GossipSub v1.1 wrapper
-    ├── cmd/meshx-relay/main.go            # Deployable AutoNAT / Relay edge daemon
+    ├── go.mod                             # github.com/cotullaa/meshx/sdk (v2.5.0)
+    ├── config.go                          # Typed Config struct & production defaults
+    ├── fabric.go                          # meshx.Open(ctx, cfg) -> *Fabric runtime
+    ├── identity/token.go                  # HMAC-SHA256 signed tenant ACL capability tokens
+    ├── overlay/policy.go                  # Geo-fenced & latency-aware PoP routing policy
+    ├── channels/channel.go                # Namespaced PubSub + offline store-and-forward mailbox
+    ├── telemetry/meter.go                 # Atomic bandwidth & message usage meter
+    ├── cloud/client.go                    # Control plane REST client (PoPs, Publish, Usage)
+    ├── cmd/meshx-relay/main.go            # Deployable edge relay & DHT server daemon
     └── examples/
-        ├── quickstart/main.go             # Node bootstrap + Cloud API check
-        └── pubsub-chat/main.go            # GossipSub broadcast chat example
+        ├── quickstart/main.go             # Fabric + ACL token + policy PoP selection
+        └── pubsub-chat/main.go            # Namespaced channel chat example
 ```
 
 ## REST & SSE API Reference
@@ -87,6 +93,9 @@ func main() {
 | `/api/pubsub/publish` | `POST` | Broadcast message to a topic |
 | `/api/billing/plans`, `checkout` | `GET`/`POST` | Workspace plans & sandbox billing |
 | `/api/contact` | `POST` | Enterprise inquiry intake |
+| `/api/acl/tokens`, `/api/acl/tokens/:id` | `GET`/`POST`/`DELETE` | Zero-trust HMAC-SHA256 namespace capability tokens |
+| `/api/webhooks`, `/api/webhooks/:id` | `GET`/`POST`/`DELETE` | HTTPS event bridge webhooks with signing secrets |
+| `/api/usage` | `GET` | Bandwidth/message metering & quota consumption |
 | `/api/sdk/manifest`, `download/:file` | `GET` | SDK metadata & file downloads |
 
 ## Run Locally

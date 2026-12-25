@@ -1,53 +1,36 @@
-# MeshX Go SDK
+# MeshX Fabric SDK (`v2.5.0`)
 
-Zero-trust routing. Infinite topology.
+Zero-trust transport. Deterministic routing.
 
-`github.com/cotullaa/meshx/sdk` is a modular peer-to-peer networking SDK for Go with production-ready defaults for QUIC v1, WebTransport, Noise XX, TLS 1.3, Yamux multiplexing, Kademlia DHT, GossipSub v1.1, AutoNAT, Circuit Relay v2, and DCUtR hole punching—plus a built-in REST client for **MeshX Cloud Relay**.
+`github.com/cotullaa/meshx/sdk` organizes peer-to-peer networking around MeshX's own commercial domain primitives—**`Fabric`**, **`Config`**, **signed tenant ACL capability tokens**, **geo-fenced routing policies**, **store-and-forward channels**, and **bandwidth metering**.
 
 ## Install
 
 ```bash
-go get github.com/cotullaa/meshx/sdk@latest
+go get github.com/cotullaa/meshx/sdk@v2.5.0
 ```
 
 ## Quickstart
 
 ```go
-package main
-
-import (
-    "fmt"
-    "github.com/cotullaa/meshx/sdk"
-)
-
-func main() {
-    node, err := meshx.New()
-    if err != nil {
-        panic(err)
-    }
-    defer node.Close()
-
-    fmt.Println("Node ID:", node.ID())
-    fmt.Println("Addrs:", node.Addrs())
+cfg := meshx.DefaultConfig("acme/sensors")
+fabric, err := meshx.Open(ctx, cfg)
+if err != nil {
+    panic(err)
 }
+defer fabric.Close()
 ```
 
-## Packages
+## Package Architecture
 
-- `github.com/cotullaa/meshx/sdk` — Core host facade, production defaults, and `CloudClient`
-- `github.com/cotullaa/meshx/sdk/meshdht` — Kademlia DHT routing
-- `github.com/cotullaa/meshx/sdk/meshsub` — GossipSub v1.1 publish/subscribe
-
-## Cloud Control Plane API
-
-Connect your Go nodes to a MeshX Cloud Relay server:
-
-```go
-cloud := meshx.NewCloudClient("https://api.meshx.example", "mx_live_your_key")
-pops, _ := cloud.ListPoPs(ctx)
-_ = cloud.Publish(ctx, "meshx/events/v1", map[string]any{"status": "online"})
-```
+- `github.com/cotullaa/meshx/sdk` — `Config`, `Fabric`, and `meshx.Open(ctx, cfg)`
+- `github.com/cotullaa/meshx/sdk/identity` — HMAC-SHA256 signed capability tokens & namespace ACLs
+- `github.com/cotullaa/meshx/sdk/overlay` — Geo-fenced & latency-aware PoP routing policy
+- `github.com/cotullaa/meshx/sdk/channels` — Namespaced GossipSub channels with bounded offline mailbox
+- `github.com/cotullaa/meshx/sdk/telemetry` — Thread-safe atomic bandwidth & message meter
+- `github.com/cotullaa/meshx/sdk/cloud` — Control plane REST client (`ListPoPs`, `Publish`, `GetUsage`)
+- `cmd/meshx-relay` — Deployable edge relay & DHT server daemon
 
 ## License & Notices
 
-Licensed under the MIT License. See [LICENSE](./LICENSE) and [NOTICE](./NOTICE) for required third-party open-source attributions.
+MIT License. See [LICENSE](./LICENSE) and [NOTICE](./NOTICE) for required third-party attributions.

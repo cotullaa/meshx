@@ -4,49 +4,48 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"time"
 
 	"github.com/cotullaa/meshx/sdk"
-	"github.com/cotullaa/meshx/sdk/meshdht"
-	"github.com/cotullaa/meshx/sdk/meshsub"
+	"github.com/cotullaa/meshx/sdk/cloud"
+	"github.com/cotullaa/meshx/sdk/identity"
+	"github.com/cotullaa/meshx/sdk/overlay"
 )
 
 func main() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	node, err := meshx.New()
-	if err != nil {
-		log.Fatalf("meshx init failed: %v", err)
-	}
-	defer node.Close()
+	cfg := meshx.DefaultConfig("acme/sensors")
+	cfg.Regions = []string{"ap-south-1", "ap-south-2", "eu-central-1"}
 
-	fmt.Println("MeshX Node ID:", node.ID())
-	fmt.Println("Listening Addrs:", node.Addrs())
-
-	// Bootstrap Kademlia DHT
-	dhtNode, err := meshdht.New(ctx, node, meshdht.Mode(meshdht.ModeAutoServer))
+	fabric, err := meshx.Open(ctx, cfg)
 	if err != nil {
-		log.Fatalf("meshdht init failed: %v", err)
+		log.Fatalf("meshx open failed: %v", err)
 	}
-	_ = dhtNode.Bootstrap(ctx)
+	defer fabric.Close()
 
-	// Join GossipSub topic
-	ps, err := meshsub.NewGossipSub(ctx, node)
-	if err != nil {
-		log.Fatalf("meshsub init failed: %v", err)
-	}
-	topic, err := ps.Join("meshx/events/v1")
-	if err != nil {
-		log.Fatalf("topic join failed: %v", err)
-	}
-	if err := topic.Publish(ctx, []byte("hello from MeshX")); err != nil {
-		log.Printf("publish warning (no peers connected yet): %v", err)
-	}
+	fmt.Println("MeshX Fabric Node:", fabric.ID())
+	fmt.Println("Namespace:", fabric.Namespace())
 
-	// Optional: query local or hosted MeshX Cloud Relay API
-	cloud := meshx.NewCloudClient("http://localhost:9090", "")
-	pops, err := cloud.ListPoPs(ctx)
+	// Issue a signed zero-trust capability token for this node
+	tok, err := identity.IssueToken([]byte("replace-with-tenant-secret"), identity.Claims{
+		Namespace: "acme/*",
+		PeerID:    fabric.ID().String(),
+	}, time.Hour)
 	if err == nil {
-		fmt.Printf("Connected to MeshX Cloud (%d global PoPs online)\n", len(pops))
+		fmt.Println("Capability Token:", tok[:28]+"…")
+	}
+
+	// Pick lowest-latency PoP allowed by geo-fence policy
+	client := cloud.NewClient("https://meshxapi.netlify.app", "")
+	pops, err := client.ListPoPs(ctx)
+	if err == nil {
+		router, err := overlay.NewRouter(ctx, fabric, overlay.Policy{AllowedRegions: cfg.Regions})
+		if err == nil {
+			if best, err := router.SelectBestPoP(pops); err == nil {
+				fmt.Printf("Selected PoP: %s (%s) — %.1fms\n", best.City, best.ID, best.LatencyMS)
+			}
+		}
 	}
 }

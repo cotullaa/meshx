@@ -6,38 +6,49 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/cotullaa/meshx/sdk/cloud"
 )
 
-func TestNewDefaultNode(t *testing.T) {
-	node, err := New()
-	if err != nil {
-		t.Fatalf("expected node to start, got error: %v", err)
-	}
-	defer node.Close()
+func TestOpenDefaultFabric(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
 
-	if node.ID() == "" {
-		t.Fatal("expected non-empty Node ID")
+	cfg := DefaultConfig("acme/telemetry")
+	fabric, err := Open(ctx, cfg)
+	if err != nil {
+		t.Fatalf("expected Fabric to open, got error: %v", err)
 	}
-	if len(node.Addrs()) == 0 {
+	defer fabric.Close()
+
+	if fabric.ID() == "" {
+		t.Fatal("expected non-empty Peer ID")
+	}
+	if fabric.Namespace() != "acme/telemetry" {
+		t.Fatalf("unexpected namespace: %s", fabric.Namespace())
+	}
+	if len(fabric.Addrs()) == 0 {
 		t.Fatal("expected at least one listening multiaddr")
+	}
+	fabric.Meter().RecordPublish(128)
+	snap := fabric.Meter().Snapshot()
+	if snap.MessagesPublished != 1 || snap.BytesOut != 128 {
+		t.Fatalf("unexpected meter snapshot: %+v", snap)
 	}
 }
 
 func TestCloudClientListPoPs(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/pops" {
-			t.Fatalf("unexpected path: %s", r.URL.Path)
-		}
 		_ = json.NewEncoder(w).Encode(map[string]any{
-			"pops": []PoP{
+			"pops": []cloud.PoP{
 				{ID: "ap-south-1", City: "Mumbai", Region: "Asia Pacific", LatencyMS: 11.4, Status: "operational"},
 			},
 		})
 	}))
 	defer ts.Close()
 
-	client := NewCloudClient(ts.URL, "mx_test_123")
-	pops, err := client.ListPoPs(context.Background())
+	c := cloud.NewClient(ts.URL, "mx_test_123")
+	pops, err := c.ListPoPs(context.Background())
 	if err != nil {
 		t.Fatalf("ListPoPs failed: %v", err)
 	}

@@ -20,6 +20,8 @@
       <nav class="tabs">
         <button class="tab active" data-view="overview">Overview</button>
         <button class="tab" data-view="nodes">Nodes</button>
+        <button class="tab" data-view="acl">ACL</button>
+        <button class="tab" data-view="webhooks">Webhooks</button>
         <button class="tab" data-view="keys">API Keys</button>
         <button class="tab" data-view="pubsub">PubSub</button>
         <button class="tab" data-view="billing">Billing</button>
@@ -79,6 +81,59 @@
       </form>
 
       <div id="nodes-list" class="list-stack"></div>
+    </section>
+
+    <!-- ACL CAPABILITY TOKENS VIEW -->
+    <section id="view-acl" class="view">
+      <div class="page-head">
+        <div>
+          <p class="eyebrow">Zero-Trust Access Control</p>
+          <h1>Tenant ACL Capability Tokens</h1>
+        </div>
+      </div>
+
+      <form id="acl-form" class="card inline-form">
+        <input id="acl-ns" type="text" placeholder="Namespace (e.g. acme/*)" value="acme/*" required />
+        <input id="acl-peer" type="text" placeholder="Peer ID or * for wildcard" value="*" />
+        <input id="acl-ttl" type="number" min="1" max="8760" value="24" style="max-width:120px;" title="TTL hours" />
+        <button type="submit" class="btn-solid">Issue Token</button>
+      </form>
+
+      <div id="new-acl-box" class="secret-box hidden">
+        <span>Signed capability token (copy now):</span>
+        <div class="secret-row">
+          <code id="new-acl-val"></code>
+          <button id="copy-acl-btn" class="btn-outline" type="button">Copy</button>
+        </div>
+      </div>
+
+      <div id="acl-list" class="list-stack"></div>
+    </section>
+
+    <!-- WEBHOOKS VIEW -->
+    <section id="view-webhooks" class="view">
+      <div class="page-head">
+        <div>
+          <p class="eyebrow">Event Bridge</p>
+          <h1>HTTPS Webhooks</h1>
+        </div>
+      </div>
+
+      <form id="wh-form" class="card inline-form">
+        <input id="wh-url" type="url" placeholder="https://api.yourcompany.com/meshx-hook" required />
+        <input id="wh-channel" type="text" placeholder="Channel filter (e.g. acme/*)" value="meshx/*" required />
+        <button type="submit" class="btn-solid">Add Webhook</button>
+      </form>
+
+      <div id="new-wh-box" class="secret-box hidden">
+        <span>Webhook HMAC signing secret (copy now):</span>
+        <div class="secret-row">
+          <code id="new-wh-val"></code>
+          <button id="copy-wh-btn" class="btn-outline" type="button">Copy</button>
+        </div>
+      </div>
+
+      <div id="wh-list" class="list-stack"></div>
     </section>
 
     <!-- API KEYS VIEW -->
@@ -147,7 +202,7 @@
         </div>
       </div>
       <div class="card install-card">
-        <code id="sdk-install">go get github.com/cotullaa/meshx/sdk@latest</code>
+        <code id="sdk-install">go get github.com/cotullaa/meshx/sdk@v2.5.0</code>
         <button id="copy-install-btn" class="btn-outline" type="button">Copy</button>
       </div>
       <div id="sdk-files" class="list-stack"></div>

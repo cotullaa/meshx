@@ -61,10 +61,15 @@ const GLOBAL_POPS = [
 
 const SDK_FILES = [
   'go.mod',
-  'meshx.go',
+  'config.go',
+  'fabric.go',
   'meshx_test.go',
-  'meshdht/dht.go',
-  'meshsub/pubsub.go',
+  'identity/token.go',
+  'identity/token_test.go',
+  'overlay/policy.go',
+  'channels/channel.go',
+  'telemetry/meter.go',
+  'cloud/client.go',
   'cmd/meshx-relay/main.go',
   'examples/quickstart/main.go',
   'examples/pubsub-chat/main.go',
@@ -114,10 +119,13 @@ function defaultStore() {
         createdAt: new Date().toISOString(),
       },
     ],
+    aclTokens: [],
+    webhooks: [],
     messages: [],
     inquiries: [],
     stats: {
       totalMessagesRelayed: 4_821_340,
+      totalBytesRelayed: 1_248_900_000,
       totalTracesRun: 12_918,
     },
   };
@@ -304,7 +312,7 @@ export default async (req, context) => {
       return json(200, {
         status: 'operational',
         service: 'MeshX Cloud Control Plane (Serverless)',
-        version: '2.4.0',
+        version: '2.5.0',
         runtime: 'netlify-functions',
         uptimeSec: Math.round((Date.now() - STARTED_AT) / 1000),
         timestamp: new Date().toISOString(),
@@ -560,6 +568,121 @@ export default async (req, context) => {
       return json(201, { ok: true, id: inq.id, message: 'Inquiry logged. MeshX engineering will follow up.' });
     }
 
+    // v2.5.0: Usage Metering, ACL Capability Tokens & Webhooks
+    if (p === '/api/usage' && method === 'GET') {
+      const auth = getAuthContext(req.headers);
+      const planId = auth ? auth.user.plan : 'open';
+      const plan = PLANS.find((pl) => pl.id === planId) || PLANS[0];
+      const msgCount = store.stats.totalMessagesRelayed || 0;
+      const bytes = store.stats.totalBytesRelayed || msgCount * 256;
+      const userAclCount = auth ? (store.aclTokens || []).filter((t) => t.userId === auth.user.id && !t.revoked).length : 0;
+      const userHookCount = auth ? (store.webhooks || []).filter((w) => w.userId === auth.user.id).length : 0;
+      return json(200, {
+        plan: plan.name,
+        planId: plan.id,
+        messagesRelayed: msgCount,
+        estimatedBytesMB: Number((bytes / (1024 * 1024)).toFixed(2)),
+        activeNodes: store.nodes.length,
+        aclTokens: userAclCount,
+        webhooks: userHookCount,
+        monthlyLimit: plan.monthlyMessages,
+        quotaUsedPct: Number(Math.min(100, ((store.messages.length * 100) / Math.max(1, plan.monthlyMessages)) * 100).toFixed(4)),
+      });
+    }
+
+    if (p === '/api/acl/tokens' && method === 'GET') {
+      const auth = getAuthContext(req.headers);
+      if (!auth) return json(401, { error: 'Sign in to view ACL tokens.' });
+      return json(200, {
+        tokens: (store.aclTokens || []).filter((t) => t.userId === auth.user.id && !t.revoked).map(({ token, ...safe }) => safe),
+      });
+    }
+
+    if (p === '/api/acl/tokens' && method === 'POST') {
+      const auth = getAuthContext(req.headers);
+      if (!auth) return json(401, { error: 'Sign in to issue ACL capability tokens.' });
+      const body = await bodyJson();
+      const namespace = String(body.namespace || 'default/*').trim().slice(0, 64);
+      const peerId = String(body.peerId || '*').trim().slice(0, 80);
+      const ttlHours = Math.max(1, Math.min(8760, Number(body.ttlHours) || 24));
+      const nowSec = Math.floor(Date.now() / 1000);
+      const claims = { ns: namespace, pid: peerId || '*', scopes: ['join', 'publish', 'subscribe'], iat: nowSec, exp: nowSec + ttlHours * 3600 };
+      const payload = Buffer.from(JSON.stringify(claims)).toString('base64url');
+      const sig = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+      const rawToken = `mxcap_${payload}.${sig}`;
+      const record = {
+        id: `acl_${crypto.randomBytes(5).toString('hex')}`,
+        userId: auth.user.id,
+        namespace,
+        peerId: claims.pid,
+        expiresAt: new Date(claims.exp * 1000).toISOString(),
+        preview: `${rawToken.slice(0, 18)}…${rawToken.slice(-6)}`,
+        token: rawToken,
+        revoked: false,
+        createdAt: new Date().toISOString(),
+      };
+      if (!store.aclTokens) store.aclTokens = [];
+      store.aclTokens.unshift(record);
+      saveStore(store);
+      const { token, ...safe } = record;
+      return json(201, { record: safe, token: rawToken });
+    }
+
+    if (p.startsWith('/api/acl/tokens/') && method === 'DELETE') {
+      const auth = getAuthContext(req.headers);
+      if (!auth) return json(401, { error: 'Authentication required.' });
+      const id = p.slice('/api/acl/tokens/'.length);
+      const tok = (store.aclTokens || []).find((t) => t.id === id && t.userId === auth.user.id);
+      if (!tok) return json(404, { error: 'ACL token not found.' });
+      tok.revoked = true;
+      saveStore(store);
+      return json(200, { ok: true, id });
+    }
+
+    if (p === '/api/webhooks' && method === 'GET') {
+      const auth = getAuthContext(req.headers);
+      if (!auth) return json(401, { error: 'Sign in to manage webhooks.' });
+      return json(200, {
+        webhooks: (store.webhooks || []).filter((w) => w.userId === auth.user.id).map(({ secret, ...safe }) => safe),
+      });
+    }
+
+    if (p === '/api/webhooks' && method === 'POST') {
+      const auth = getAuthContext(req.headers);
+      if (!auth) return json(401, { error: 'Sign in to register webhooks.' });
+      const body = await bodyJson();
+      const urlStr = String(body.url || '').trim();
+      if (!/^https?:\/\/.+/.test(urlStr)) return json(400, { error: 'Provide a valid http:// or https:// webhook URL.' });
+      const channel = String(body.channel || 'meshx/*').trim().slice(0, 64);
+      const secret = `whsec_${crypto.randomBytes(16).toString('hex')}`;
+      const hook = {
+        id: `wh_${crypto.randomBytes(5).toString('hex')}`,
+        userId: auth.user.id,
+        url: urlStr,
+        channel,
+        secret,
+        deliveries: 0,
+        status: 'active',
+        createdAt: new Date().toISOString(),
+      };
+      if (!store.webhooks) store.webhooks = [];
+      store.webhooks.unshift(hook);
+      saveStore(store);
+      const { secret: _s, ...safe } = hook;
+      return json(201, { webhook: safe, signingSecret: secret });
+    }
+
+    if (p.startsWith('/api/webhooks/') && method === 'DELETE') {
+      const auth = getAuthContext(req.headers);
+      if (!auth) return json(401, { error: 'Authentication required.' });
+      const id = p.slice('/api/webhooks/'.length);
+      const idx = (store.webhooks || []).findIndex((w) => w.id === id && w.userId === auth.user.id);
+      if (idx === -1) return json(404, { error: 'Webhook not found.' });
+      store.webhooks.splice(idx, 1);
+      saveStore(store);
+      return json(200, { ok: true, id });
+    }
+
     if (p === '/api/sdk/manifest' && method === 'GET') {
       const files = SDK_FILES.map((rel) => {
         const full = findSdkFile(rel);
@@ -571,9 +694,9 @@ export default async (req, context) => {
       });
       return json(200, {
         module: 'github.com/cotullaa/meshx/sdk',
-        version: '2.4.0',
+        version: '2.5.0',
         goVersion: '1.22+',
-        installCmd: 'go get github.com/cotullaa/meshx/sdk@latest',
+        installCmd: 'go get github.com/cotullaa/meshx/sdk@v2.5.0',
         files,
       });
     }

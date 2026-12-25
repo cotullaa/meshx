@@ -9,46 +9,33 @@ import (
 	"strings"
 
 	"github.com/cotullaa/meshx/sdk"
-	"github.com/cotullaa/meshx/sdk/meshsub"
+	"github.com/cotullaa/meshx/sdk/channels"
 )
 
 func main() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	node, err := meshx.New()
+	fabric, err := meshx.Open(ctx, meshx.DefaultConfig("meshx/public"))
 	if err != nil {
-		log.Fatalf("meshx init failed: %v", err)
+		log.Fatalf("meshx open failed: %v", err)
 	}
-	defer node.Close()
+	defer fabric.Close()
 
-	ps, err := meshsub.NewGossipSub(ctx, node)
+	ch, err := channels.OpenChannel(ctx, fabric, "chat")
 	if err != nil {
-		log.Fatalf("meshsub init failed: %v", err)
-	}
-
-	topicName := "meshx/public/chat"
-	topic, err := ps.Join(topicName)
-	if err != nil {
-		log.Fatalf("join topic failed: %v", err)
-	}
-	sub, err := topic.Subscribe()
-	if err != nil {
-		log.Fatalf("subscribe failed: %v", err)
+		log.Fatalf("open channel failed: %v", err)
 	}
 
-	fmt.Printf("MeshX PubSub Chat online\nNode ID: %s\nTopic:   %s\nType a message and press Enter:\n", node.ID(), topicName)
+	fmt.Printf("MeshX Channel Chat online\nNode:    %s\nChannel: %s\n", fabric.ID(), ch.Name())
 
 	go func() {
 		for {
-			msg, err := sub.Next(ctx)
+			env, err := ch.Next(ctx)
 			if err != nil {
 				return
 			}
-			if msg.ReceivedFrom == node.ID() {
-				continue
-			}
-			fmt.Printf("[%s] %s\n", msg.ReceivedFrom.ShortString(), string(msg.Data))
+			fmt.Printf("[%s] %s\n", env.From[:12], string(env.Payload))
 		}
 	}()
 
@@ -58,7 +45,7 @@ func main() {
 		if line == "" {
 			continue
 		}
-		if err := topic.Publish(ctx, []byte(line)); err != nil {
+		if err := ch.Publish(ctx, []byte(line)); err != nil {
 			log.Printf("publish error: %v", err)
 		}
 	}

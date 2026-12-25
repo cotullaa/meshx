@@ -37,6 +37,8 @@ function activateView(name) {
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.view === name));
   document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${name}`));
   if (name === 'nodes') loadNodes();
+  if (name === 'acl') loadAclTokens();
+  if (name === 'webhooks') loadWebhooks();
   if (name === 'keys') loadKeys();
   if (name === 'billing') loadPlans();
   if (name === 'sdk') loadSdk();
@@ -48,7 +50,7 @@ document.querySelectorAll('.tab').forEach((btn) => {
 
 if (location.hash) {
   const h = location.hash.slice(1);
-  if (['overview', 'nodes', 'keys', 'pubsub', 'billing', 'sdk'].includes(h)) activateView(h);
+  if (['overview', 'nodes', 'acl', 'webhooks', 'keys', 'pubsub', 'billing', 'sdk'].includes(h)) activateView(h);
 }
 
 // ---------- Auth Modal ----------
@@ -213,6 +215,118 @@ document.getElementById('node-form').addEventListener('submit', async (e) => {
   } catch (err) {
     toast(err.message);
   }
+});
+
+// ---------- ACL Capability Tokens ----------
+async function loadAclTokens() {
+  const list = document.getElementById('acl-list');
+  if (!currentUser) {
+    list.innerHTML = '<div class="card muted-note">Sign in to issue signed zero-trust ACL capability tokens.</div>';
+    return;
+  }
+  const data = await api('/api/acl/tokens');
+  if (!data.tokens.length) {
+    list.innerHTML = '<div class="card muted-note">No active ACL tokens yet. Issue one above.</div>';
+    return;
+  }
+  list.innerHTML = data.tokens.map((t) => `
+    <div class="row-item">
+      <div class="row-meta">
+        <strong>${esc(t.namespace)} <small style="color:#93c5fd;font-weight:500;">· peer ${esc(t.peerId)}</small></strong>
+        <span>${esc(t.preview)} • Expires ${new Date(t.expiresAt).toLocaleString()}</span>
+      </div>
+      <button class="btn-danger" data-del-acl="${esc(t.id)}">Revoke</button>
+    </div>
+  `).join('');
+  list.querySelectorAll('[data-del-acl]').forEach((b) => {
+    b.addEventListener('click', async () => {
+      await api(`/api/acl/tokens/${b.dataset.delAcl}`, { method: 'DELETE' });
+      toast('ACL token revoked');
+      loadAclTokens();
+    });
+  });
+}
+
+document.getElementById('acl-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!currentUser) return openAuthModal('register');
+  try {
+    const data = await api('/api/acl/tokens', {
+      method: 'POST',
+      body: JSON.stringify({
+        namespace: document.getElementById('acl-ns').value,
+        peerId: document.getElementById('acl-peer').value,
+        ttlHours: Number(document.getElementById('acl-ttl').value) || 24,
+      }),
+    });
+    document.getElementById('new-acl-val').textContent = data.token;
+    document.getElementById('new-acl-box').classList.remove('hidden');
+    toast('Capability token issued');
+    loadAclTokens();
+  } catch (err) {
+    toast(err.message);
+  }
+});
+
+document.getElementById('copy-acl-btn').addEventListener('click', async () => {
+  await navigator.clipboard.writeText(document.getElementById('new-acl-val').textContent).catch(() => {});
+  toast('Capability token copied');
+});
+
+// ---------- Webhooks ----------
+async function loadWebhooks() {
+  const list = document.getElementById('wh-list');
+  if (!currentUser) {
+    list.innerHTML = '<div class="card muted-note">Sign in to register HTTPS event bridge webhooks.</div>';
+    return;
+  }
+  const data = await api('/api/webhooks');
+  if (!data.webhooks.length) {
+    list.innerHTML = '<div class="card muted-note">No webhooks registered yet.</div>';
+    return;
+  }
+  list.innerHTML = data.webhooks.map((w) => `
+    <div class="row-item">
+      <div class="row-meta">
+        <strong>${esc(w.url)}</strong>
+        <span>Channel: ${esc(w.channel)} • Status: ${esc(w.status)} • Deliveries: ${w.deliveries}</span>
+      </div>
+      <button class="btn-danger" data-del-wh="${esc(w.id)}">Remove</button>
+    </div>
+  `).join('');
+  list.querySelectorAll('[data-del-wh]').forEach((b) => {
+    b.addEventListener('click', async () => {
+      await api(`/api/webhooks/${b.dataset.delWh}`, { method: 'DELETE' });
+      toast('Webhook removed');
+      loadWebhooks();
+    });
+  });
+}
+
+document.getElementById('wh-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!currentUser) return openAuthModal('register');
+  try {
+    const data = await api('/api/webhooks', {
+      method: 'POST',
+      body: JSON.stringify({
+        url: document.getElementById('wh-url').value,
+        channel: document.getElementById('wh-channel').value,
+      }),
+    });
+    document.getElementById('new-wh-val').textContent = data.signingSecret;
+    document.getElementById('new-wh-box').classList.remove('hidden');
+    e.target.reset();
+    toast('Webhook registered');
+    loadWebhooks();
+  } catch (err) {
+    toast(err.message);
+  }
+});
+
+document.getElementById('copy-wh-btn').addEventListener('click', async () => {
+  await navigator.clipboard.writeText(document.getElementById('new-wh-val').textContent).catch(() => {});
+  toast('Signing secret copied');
 });
 
 // ---------- API Keys ----------
