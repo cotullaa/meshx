@@ -1,0 +1,9 @@
+THIRD-PARTY SOFTWARE NOTICES
+
+MeshX Go SDK wraps and depends on open-source peer-to-peer networking libraries:
+- github.com/libp2p/go-libp2p (MIT / Apache-2.0 License)
+- github.com/libp2p/go-libp2p-kad-dht (MIT / Apache-2.0 License)
+- github.com/libp2p/go-libp2p-pubsub (MIT / Apache-2.0 License)
+
+Please retain the original copyright and license notices of upstream dependencies
+when redistributing source or compiled binaries.

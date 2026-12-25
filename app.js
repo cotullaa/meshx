@@ -1,0 +1,577 @@
+// ---------- 1. Interactive 3D Orbital Mesh (Hero) ----------
+(function initOrbCanvas() {
+  const canvas = document.getElementById('orb-canvas');
+  if (!canvas) return;
+  const hero = canvas.parentElement;
+  const ctx = canvas.getContext('2d');
+  let w = 0;
+  let h = 0;
+  let dpr = 1;
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    w = canvas.width = canvas.offsetWidth * dpr;
+    h = canvas.height = canvas.offsetHeight * dpr;
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  // Mouse state (smoothed inertia)
+  const mouse = {
+    x: 0,
+    y: 0,
+    tx: 0,
+    ty: 0,
+    nx: 0,
+    ny: 0,
+    tnx: 0,
+    tny: 0,
+    active: false,
+  };
+  let ripple = null; // { x, y, r, alpha }
+
+  hero.addEventListener('pointermove', (e) => {
+    const r = canvas.getBoundingClientRect();
+    mouse.tx = (e.clientX - r.left) * dpr;
+    mouse.ty = (e.clientY - r.top) * dpr;
+    mouse.tnx = ((e.clientX - r.left) / r.width) * 2 - 1;
+    mouse.tny = ((e.clientY - r.top) / r.height) * 2 - 1;
+    if (!mouse.active) {
+      mouse.x = mouse.tx;
+      mouse.y = mouse.ty;
+      mouse.active = true;
+    }
+  });
+
+  hero.addEventListener('pointerleave', () => {
+    mouse.active = false;
+    mouse.tnx = 0;
+    mouse.tny = 0;
+  });
+
+  hero.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('a, button')) return;
+    const r = canvas.getBoundingClientRect();
+    ripple = {
+      x: (e.clientX - r.left) * dpr,
+      y: (e.clientY - r.top) * dpr,
+      r: 0,
+      alpha: 0.75,
+    };
+  });
+
+  // Fibonacci sphere points rotating gently in 3D space
+  const N = 72;
+  const pts = [];
+  const golden = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < N; i++) {
+    const y = 1 - (i / (N - 1)) * 2;
+    const r = Math.sqrt(1 - y * y);
+    const theta = golden * i;
+    pts.push({ x: Math.cos(theta) * r, y, z: Math.sin(theta) * r });
+  }
+
+  let angle = 0;
+  function frame() {
+    ctx.clearRect(0, 0, w, h);
+
+    // Smooth inertia follow
+    mouse.x += (mouse.tx - mouse.x) * 0.1;
+    mouse.y += (mouse.ty - mouse.y) * 0.1;
+    mouse.nx += (mouse.tnx - mouse.nx) * 0.06;
+    mouse.ny += (mouse.tny - mouse.ny) * 0.06;
+
+    const cx = w / 2 + mouse.nx * w * 0.032;
+    const cy = h / 2 + mouse.ny * h * 0.032;
+    const radius = Math.min(w, h) * 0.39;
+
+    // Subtle radial spotlight centered near orb + slight shift toward cursor
+    const spotX = mouse.active ? cx * 0.55 + mouse.x * 0.45 : cx;
+    const spotY = mouse.active ? cy * 0.55 + mouse.y * 0.45 : cy;
+    const g = ctx.createRadialGradient(spotX, spotY, radius * 0.08, cx, cy, radius * 1.5);
+    g.addColorStop(0, mouse.active ? 'rgba(255, 255, 255, 0.11)' : 'rgba(255, 255, 255, 0.08)');
+    g.addColorStop(0.5, 'rgba(41, 151, 255, 0.048)');
+    g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+
+    // Combine gentle auto-rotation with interactive cursor tilt
+    const yaw = angle + mouse.nx * 0.55;
+    const pitch = 0.3 + mouse.ny * 0.42;
+    const cosA = Math.cos(yaw);
+    const sinA = Math.sin(yaw);
+    const cosT = Math.cos(pitch);
+    const sinT = Math.sin(pitch);
+
+    const interactR = radius * 0.58;
+    const proj = pts.map((p) => {
+      const rx = p.x * cosA - p.z * sinA;
+      const rz0 = p.x * sinA + p.z * cosA;
+      const ry = p.y * cosT - rz0 * sinT;
+      const rz = p.y * sinT + rz0 * cosT;
+      const scale = 2.6 / (3.4 - rz);
+      let px = cx + rx * radius * scale;
+      let py = cy + ry * radius * scale;
+      let boost = 0;
+
+      // Subtle magnetic pull toward cursor
+      if (mouse.active) {
+        const dx = mouse.x - px;
+        const dy = mouse.y - py;
+        const dm = Math.hypot(dx, dy);
+        if (dm < interactR && dm > 1) {
+          const pull = (1 - dm / interactR);
+          px += dx * pull * 0.18;
+          py += dy * pull * 0.18;
+          boost = pull;
+        }
+      }
+
+      // Click ripple wave displacement
+      if (ripple) {
+        const rdx = px - ripple.x;
+        const rdy = py - ripple.y;
+        const rd = Math.hypot(rdx, rdy);
+        const waveDist = Math.abs(rd - ripple.r);
+        if (waveDist < 70 * dpr && rd > 1) {
+          const wave = (1 - waveDist / (70 * dpr)) * ripple.alpha;
+          px += (rdx / rd) * wave * 24 * dpr;
+          py += (rdy / rd) * wave * 24 * dpr;
+          boost = Math.max(boost, wave);
+        }
+      }
+
+      return { x: px, y: py, z: rz, boost };
+    });
+
+    // Hairline geodesic links (brighten near cursor/ripple)
+    for (let i = 0; i < proj.length; i++) {
+      for (let j = i + 1; j < proj.length; j++) {
+        const d = Math.hypot(proj[i].x - proj[j].x, proj[i].y - proj[j].y);
+        if (d < radius * 0.6) {
+          const depth = (proj[i].z + proj[j].z + 2) / 4;
+          const b = Math.max(proj[i].boost, proj[j].boost);
+          const alpha = (1 - d / (radius * 0.6)) * (0.04 + depth * 0.14 + b * 0.34);
+          ctx.strokeStyle = b > 0.15
+            ? `rgba(125, 211, 252, ${alpha})`
+            : `rgba(255, 255, 255, ${alpha})`;
+          ctx.lineWidth = (b > 0.2 ? 1.35 : 0.95) * dpr;
+          ctx.beginPath();
+          ctx.moveTo(proj[i].x, proj[i].y);
+          ctx.lineTo(proj[j].x, proj[j].y);
+          ctx.stroke();
+        }
+      }
+    }
+
+    // Whisper-thin cursor tether lines to nearest nodes
+    if (mouse.active) {
+      proj.forEach((p) => {
+        const dm = Math.hypot(mouse.x - p.x, mouse.y - p.y);
+        if (dm < interactR * 0.85) {
+          const alpha = (1 - dm / (interactR * 0.85)) * 0.38;
+          ctx.strokeStyle = `rgba(41, 151, 255, ${alpha})`;
+          ctx.lineWidth = 1.1 * dpr;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(mouse.x, mouse.y);
+          ctx.stroke();
+        }
+      });
+    }
+
+    // Expanding click ripple ring
+    if (ripple) {
+      ctx.strokeStyle = `rgba(125, 211, 252, ${ripple.alpha * 0.45})`;
+      ctx.lineWidth = 1.5 * dpr;
+      ctx.beginPath();
+      ctx.arc(ripple.x, ripple.y, ripple.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ripple.r += 9 * dpr;
+      ripple.alpha *= 0.95;
+      if (ripple.alpha < 0.02) ripple = null;
+    }
+
+    // Crisp node dots
+    proj.forEach((p) => {
+      const depth = (p.z + 1) / 2;
+      const rDot = (1.2 + depth * 1.9 + p.boost * 2.2) * dpr;
+      ctx.fillStyle = p.boost > 0.2
+        ? `rgba(186, 230, 253, ${0.4 + p.boost * 0.6})`
+        : `rgba(255, 255, 255, ${0.14 + depth * 0.55})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, rDot, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    angle += 0.0024;
+    requestAnimationFrame(frame);
+  }
+  frame();
+})();
+
+// ---------- 2. Apple-style Scroll Reveal ----------
+const observer = new IntersectionObserver(
+  (entries) => {
+    entries.forEach((e) => {
+      if (e.isIntersecting) {
+        e.target.classList.add('visible');
+        observer.unobserve(e.target);
+      }
+    });
+  },
+  { threshold: 0.14 }
+);
+document.querySelectorAll('.reveal').forEach((el) => observer.observe(el));
+
+// ---------- 3. Segmented Architecture Explorer ----------
+const LAYERS = {
+  transport: {
+    proto: 'QUIC v1 • WebTransport • WebSockets • TCP',
+    title: 'Pluggable Transports',
+    desc: 'Dial across UDP, TCP, and browser-native connections seamlessly via multiaddr encapsulation—no app changes required.',
+    points: ['0-RTT Resumption', 'Browser Native', 'IPv4 / IPv6'],
+    code: `node, err := meshx.New(
+    meshx.ListenAddrStrings(
+        "/ip4/0.0.0.0/udp/4001/quic-v1",
+        "/ip4/0.0.0.0/udp/4001/quic-v1/webtransport",
+    ),
+)`,
+  },
+  security: {
+    proto: 'Noise XX • TLS 1.3 • Ed25519',
+    title: 'Zero-Trust Security',
+    desc: 'Every connection is mutually authenticated against cryptographic Peer IDs and encrypted end-to-end by default.',
+    points: ['Noise XX', 'TLS 1.3 ALPN', 'Self-Certifying IDs'],
+    code: `node, err := meshx.New(
+    meshx.Security(noise.ID, noise.New),
+    meshx.Security(tls.ID, tls.New),
+)`,
+  },
+  mux: {
+    proto: 'Yamux • Native QUIC Streams',
+    title: 'Stream Multiplexing',
+    desc: 'Run thousands of concurrent bidirectional streams across a single socket with zero head-of-line blocking.',
+    points: ['Flow Control', 'Resource Caps', 'Low Overhead'],
+    code: `node, err := meshx.New(
+    meshx.Muxer("/meshx/mux/1.0.0", yamux.DefaultTransport),
+    meshx.ResourceManager(rcmgr),
+)`,
+  },
+  routing: {
+    proto: 'Kademlia DHT • mDNS • AutoNAT',
+    title: 'Routing & Discovery',
+    desc: 'Resolve peers and content in O(log N) hops across global overlays, with instant zero-config discovery on local LANs.',
+    points: ['XOR Routing', 'AutoNAT Probing', 'Local mDNS'],
+    code: `dhtNode, err := meshdht.New(ctx, node,
+    meshdht.Mode(meshdht.ModeAutoServer),
+)
+_ = dhtNode.Bootstrap(ctx)`,
+  },
+  pubsub: {
+    proto: 'GossipSub v1.1 • Topic Meshes',
+    title: 'Messaging & PubSub',
+    desc: 'Eclipse-resistant broadcast meshes featuring adaptive peer scoring, deduplication, and sub-second global fanout.',
+    points: ['Peer Scoring', 'Deduplication', 'Topic Isolation'],
+    code: `ps, _ := meshsub.NewGossipSub(ctx, node)
+topic, _ := ps.Join("meshx.events.global")
+_ = topic.Publish(ctx, []byte("ready"))`,
+  },
+};
+
+const lsProto = document.getElementById('ls-proto');
+const lsTitle = document.getElementById('ls-title');
+const lsDesc = document.getElementById('ls-desc');
+const lsPoints = document.getElementById('ls-points');
+const lsCode = document.getElementById('ls-code');
+
+function showLayer(key, animate = false) {
+  const d = LAYERS[key];
+  const apply = () => {
+    lsProto.textContent = d.proto;
+    lsTitle.textContent = d.title;
+    lsDesc.textContent = d.desc;
+    lsPoints.innerHTML = d.points.map((p) => `<span>${p}</span>`).join('');
+    lsCode.textContent = d.code;
+  };
+  if (!animate) {
+    apply();
+    return;
+  }
+  const stage = document.getElementById('layer-stage');
+  stage.classList.add('stage-swap', 'is-swapping');
+  setTimeout(() => {
+    apply();
+    stage.classList.remove('is-swapping');
+  }, 190);
+}
+showLayer('transport', false);
+
+const segIndicator = document.getElementById('seg-indicator');
+function moveSegIndicator(btn) {
+  if (!segIndicator || !btn) return;
+  segIndicator.style.width = `${btn.offsetWidth}px`;
+  segIndicator.style.transform = `translateX(${btn.offsetLeft}px)`;
+}
+requestAnimationFrame(() => moveSegIndicator(document.querySelector('.seg-btn.active')));
+window.addEventListener('resize', () => moveSegIndicator(document.querySelector('.seg-btn.active')));
+
+document.querySelectorAll('.seg-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.seg-btn').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    moveSegIndicator(btn);
+    showLayer(btn.dataset.layer, true);
+  });
+});
+
+// ---------- 4. Studio Go SDK Tabs ----------
+const SAMPLES = {
+  quickstart: `package main
+
+import (
+    "fmt"
+    "github.com/meshx-labs/meshx"
+)
+
+func main() {
+    node, err := meshx.New()
+    if err != nil {
+        panic(err)
+    }
+    defer node.Close()
+
+    fmt.Println("Node ID:", node.ID())
+    fmt.Println("Addrs:", node.Addrs())
+}`,
+  quic: `node, err := meshx.New(
+    meshx.Transport(quic.NewTransport),
+    meshx.Transport(webtransport.New),
+    meshx.Security(noise.ID, noise.New),
+    meshx.ListenAddrStrings("/ip4/0.0.0.0/udp/443/quic-v1"),
+)`,
+  pubsub: `ps, err := meshsub.NewGossipSub(ctx, node)
+if err != nil {
+    return err
+}
+topic, err := ps.Join("meshx/events/v1")
+if err != nil {
+    return err
+}
+return topic.Publish(ctx, []byte("hello meshx"))`,
+  nat: `node, err := meshx.New(
+    meshx.EnableNATService(),
+    meshx.EnableRelay(),
+    meshx.EnableHolePunching(),
+    meshx.NATPortMap(),
+)`,
+};
+
+const codeEl = document.getElementById('code-content');
+const copyBtn = document.getElementById('copy-btn');
+const sdkIndicator = document.getElementById('sdk-indicator');
+let activeTab = 'quickstart';
+codeEl.textContent = SAMPLES[activeTab];
+codeEl.classList.add('stage-swap');
+
+function moveSdkIndicator(btn) {
+  if (!sdkIndicator || !btn) return;
+  sdkIndicator.style.width = `${btn.offsetWidth}px`;
+  sdkIndicator.style.transform = `translateX(${btn.offsetLeft}px)`;
+}
+requestAnimationFrame(() => moveSdkIndicator(document.querySelector('.sdk-tab.active')));
+window.addEventListener('resize', () => moveSdkIndicator(document.querySelector('.sdk-tab.active')));
+
+document.querySelectorAll('.sdk-tab').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.sdk-tab').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    moveSdkIndicator(btn);
+    activeTab = btn.dataset.tab;
+    codeEl.classList.add('is-swapping');
+    setTimeout(() => {
+      codeEl.textContent = SAMPLES[activeTab];
+      codeEl.classList.remove('is-swapping');
+    }, 170);
+  });
+});
+
+copyBtn.addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(SAMPLES[activeTab]);
+    copyBtn.textContent = 'Copied';
+    setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1500);
+  } catch {
+    copyBtn.textContent = 'Copied';
+  }
+});
+
+// ---------- 5. Live API-Backed Handshake Trace ----------
+const runBtn = document.getElementById('run-sim-btn');
+const simLog = document.getElementById('sim-log');
+const simRtt = document.getElementById('sim-rtt');
+const traceRegion = document.getElementById('trace-region');
+let running = false;
+
+const TRACE = [
+  ['info', '0.0ms   Resolve /dnsaddr/relay.meshx.net'],
+  ['info', '6.1ms   Dial UDP/443 QUIC v1 (0-RTT)'],
+  ['ok',   '11.8ms  Session established · ALPN meshx/1.0'],
+  ['info', '14.5ms  Noise XX peer handshake'],
+  ['ok',   '19.1ms  Authenticated · 12D3KooW...MeshX'],
+  ['warn', '24.6ms  DCUtR direct UDP hole punch'],
+  ['ok',   '31.2ms  Direct P2P active · Yamux ready'],
+];
+
+runBtn.addEventListener('click', async () => {
+  if (running) return;
+  running = true;
+  simLog.innerHTML = '';
+  simRtt.textContent = 'Tracing...';
+  runBtn.textContent = 'Running...';
+
+  let traceSteps = TRACE;
+  let finalRtt = (12.4 + Math.random() * 4.2).toFixed(1);
+
+  try {
+    const res = await fetch('/api/trace', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ region: traceRegion ? traceRegion.value : 'ap-south-1' }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      finalRtt = data.rttMs.toFixed(1);
+      traceSteps = data.steps.map((s) => [s.level, `${String(s.ms.toFixed(1)).padEnd(6, ' ')}ms  ${s.text}`]);
+      refreshLiveMetrics();
+    }
+  } catch {
+    // fallback to local trace array
+  }
+
+  traceSteps.forEach(([cls, text], i) => {
+    setTimeout(() => {
+      const div = document.createElement('div');
+      div.className = `st-line ${cls}`;
+      div.textContent = text;
+      simLog.appendChild(div);
+      if (i === traceSteps.length - 1) {
+        simRtt.textContent = `RTT ${finalRtt} ms`;
+        runBtn.textContent = 'Run trace';
+        running = false;
+      }
+    }, i * 260);
+  });
+});
+
+// Live telemetry sync from /api/metrics
+async function refreshLiveMetrics() {
+  try {
+    const res = await fetch('/api/metrics');
+    if (!res.ok) return;
+    const m = await res.json();
+    const popsEl = document.getElementById('metric-pops');
+    const latEl = document.getElementById('metric-lat');
+    const nodesEl = document.getElementById('metric-nodes');
+    if (popsEl) popsEl.textContent = String(m.popsOnline);
+    if (latEl) latEl.textContent = `${m.avgLatencyMs}ms`;
+    if (nodesEl) nodesEl.textContent = String(m.activeNodes);
+  } catch {
+    // keep static defaults if offline
+  }
+}
+refreshLiveMetrics();
+setInterval(refreshLiveMetrics, 10_000);
+
+// Enterprise Contact Modal wired to POST /api/contact
+const contactModal = document.getElementById('contact-modal');
+const openContactBtn = document.getElementById('open-contact-btn');
+const closeContactBtn = document.getElementById('close-contact-btn');
+const contactForm = document.getElementById('contact-form');
+const ctStatus = document.getElementById('ct-status');
+
+if (openContactBtn && contactModal) {
+  openContactBtn.addEventListener('click', () => {
+    ctStatus.textContent = '';
+    ctStatus.className = 'modal-status';
+    contactModal.classList.remove('hidden');
+  });
+  closeContactBtn.addEventListener('click', () => contactModal.classList.add('hidden'));
+  contactModal.addEventListener('click', (e) => {
+    if (e.target === contactModal) contactModal.classList.add('hidden');
+  });
+  contactForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    ctStatus.className = 'modal-status';
+    ctStatus.textContent = 'Sending...';
+    try {
+      const res = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: document.getElementById('ct-name').value,
+          email: document.getElementById('ct-email').value,
+          company: document.getElementById('ct-company').value,
+          message: document.getElementById('ct-message').value,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Request failed');
+      ctStatus.textContent = `✓ ${data.message}`;
+      contactForm.reset();
+    } catch (err) {
+      ctStatus.className = 'modal-status err';
+      ctStatus.textContent = err.message;
+    }
+  });
+}
+
+// ---------- 6. Top Scroll Progress Hairline ----------
+const scrollProgress = document.getElementById('scroll-progress');
+window.addEventListener(
+  'scroll',
+  () => {
+    const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+    const ratio = maxScroll > 0 ? Math.min(1, Math.max(0, window.scrollY / maxScroll)) : 0;
+    if (scrollProgress) {
+      scrollProgress.style.transform = `scaleX(${ratio})`;
+    }
+  },
+  { passive: true }
+);
+
+// ---------- 7. Animated Count-Up for Spec Strip ----------
+const countObserver = new IntersectionObserver(
+  (entries) => {
+    entries.forEach((entry) => {
+      if (!entry.isIntersecting) return;
+      const el = entry.target;
+      const target = parseFloat(el.dataset.count);
+      const decimals = parseInt(el.dataset.decimals || '0', 10);
+      const suffix = el.dataset.suffix || '';
+      const duration = 1200;
+      const startTime = performance.now();
+
+      function tick(now) {
+        const t = Math.min(1, (now - startTime) / duration);
+        const eased = 1 - Math.pow(1 - t, 3);
+        const val = target * eased;
+        el.textContent = `${val.toFixed(decimals)}${suffix}`;
+        if (t < 1) requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+      countObserver.unobserve(el);
+    });
+  },
+  { threshold: 0.45 }
+);
+document.querySelectorAll('[data-count]').forEach((el) => countObserver.observe(el));
+
+// ---------- 8. Cursor-Tracking Spotlight Glow on Cards ----------
+document.querySelectorAll('.duo-tile, .edition-card, .layer-stage').forEach((card) => {
+  card.addEventListener('pointermove', (e) => {
+    const r = card.getBoundingClientRect();
+    card.style.setProperty('--mx', `${e.clientX - r.left}px`);
+    card.style.setProperty('--my', `${e.clientY - r.top}px`);
+  });
+});

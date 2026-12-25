@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MeshX Cloud Console</title>
+  <link rel="stylesheet" href="console.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="top-inner">
+      <a href="/" class="brand">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <polygon points="12,1.5 21.5,7 21.5,17 12,22.5 2.5,17 2.5,7" stroke="currentColor" stroke-width="1.6" />
+          <circle cx="12" cy="12" r="2.2" fill="currentColor" />
+        </svg>
+        <span>MeshX <small>Console</small></span>
+      </a>
+
+      <nav class="tabs">
+        <button class="tab active" data-view="overview">Overview</button>
+        <button class="tab" data-view="nodes">Nodes</button>
+        <button class="tab" data-view="keys">API Keys</button>
+        <button class="tab" data-view="pubsub">PubSub</button>
+        <button class="tab" data-view="billing">Billing</button>
+        <button class="tab" data-view="sdk">SDK</button>
+      </nav>
+
+      <div class="account-area">
+        <span id="health-dot" class="health-pill"><i></i> API Live</span>
+        <button id="auth-btn" class="pill-sm">Sign in</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Toast Banner -->
+    <div id="toast" class="toast hidden"></div>
+
+    <!-- OVERVIEW VIEW -->
+    <section id="view-overview" class="view active">
+      <div class="page-head">
+        <div>
+          <p class="eyebrow">Control Plane</p>
+          <h1>Global Network Overview</h1>
+        </div>
+        <button id="refresh-overview" class="btn-outline">Refresh</button>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi"><span>Global PoPs</span><strong id="k-pops">—</strong></div>
+        <div class="kpi"><span>Active Nodes</span><strong id="k-nodes">—</strong></div>
+        <div class="kpi"><span>Avg Edge RTT</span><strong id="k-lat">—</strong></div>
+        <div class="kpi"><span>Messages Relayed</span><strong id="k-msgs">—</strong></div>
+      </div>
+
+      <h2 class="sub-h2">Cloud Relay Points of Presence (18)</h2>
+      <div id="pops-grid" class="pops-grid"></div>
+    </section>
+
+    <!-- NODES VIEW -->
+    <section id="view-nodes" class="view">
+      <div class="page-head">
+        <div>
+          <p class="eyebrow">Edge Infrastructure</p>
+          <h1>MeshX Nodes</h1>
+        </div>
+      </div>
+
+      <form id="node-form" class="card inline-form">
+        <input id="node-name" type="text" placeholder="Node name (e.g. edge-mum-01)" required />
+        <select id="node-region"></select>
+        <select id="node-transport">
+          <option value="quic-v1 + webtransport">QUIC v1 + WebTransport</option>
+          <option value="quic-v1">QUIC v1</option>
+          <option value="tcp + ws">TCP + WebSockets</option>
+        </select>
+        <button type="submit" class="btn-solid">Provision Node</button>
+      </form>
+
+      <div id="nodes-list" class="list-stack"></div>
+    </section>
+
+    <!-- API KEYS VIEW -->
+    <section id="view-keys" class="view">
+      <div class="page-head">
+        <div>
+          <p class="eyebrow">Authentication</p>
+          <h1>API Keys</h1>
+        </div>
+      </div>
+
+      <form id="key-form" class="card inline-form">
+        <input id="key-label" type="text" placeholder="Key label (e.g. Prod Relay Cluster)" required />
+        <button type="submit" class="btn-solid">Create API Key</button>
+      </form>
+
+      <div id="new-secret-box" class="secret-box hidden">
+        <span>Copy your secret key now — it will only be shown once:</span>
+        <div class="secret-row">
+          <code id="new-secret-val"></code>
+          <button id="copy-secret-btn" class="btn-outline" type="button">Copy</button>
+        </div>
+      </div>
+
+      <div id="keys-list" class="list-stack"></div>
+    </section>
+
+    <!-- PUBSUB VIEW (Live SSE) -->
+    <section id="view-pubsub" class="view">
+      <div class="page-head">
+        <div>
+          <p class="eyebrow">Live GossipSub Bus (SSE)</p>
+          <h1>Realtime PubSub Stream</h1>
+        </div>
+        <span id="sse-badge" class="health-pill"><i></i> Connecting</span>
+      </div>
+
+      <form id="pub-form" class="card inline-form">
+        <input id="pub-topic" type="text" value="meshx/public/events" placeholder="Topic (meshx/public/...)" required />
+        <input id="pub-msg" type="text" placeholder='Message text (e.g. node-ready)' required />
+        <button type="submit" class="btn-solid">Publish</button>
+      </form>
+
+      <div id="pubsub-feed" class="stream-box"></div>
+    </section>
+
+    <!-- BILLING VIEW -->
+    <section id="view-billing" class="view">
+      <div class="page-head">
+        <div>
+          <p class="eyebrow">Sandbox Billing</p>
+          <h1>Workspace Plans</h1>
+        </div>
+        <span id="current-plan-badge" class="plan-pill">Plan: Guest</span>
+      </div>
+      <p class="muted-note">Sandbox mode: upgrades update your local workspace tier in <code>data/store.json</code> with zero real payment.</p>
+      <div id="plans-grid" class="plans-grid"></div>
+    </section>
+
+    <!-- SDK VIEW -->
+    <section id="view-sdk" class="view">
+      <div class="page-head">
+        <div>
+          <p class="eyebrow">Go SDK &amp; CI</p>
+          <h1>github.com/meshx-labs/meshx</h1>
+        </div>
+      </div>
+      <div class="card install-card">
+        <code id="sdk-install">go get github.com/meshx-labs/meshx@latest</code>
+        <button id="copy-install-btn" class="btn-outline" type="button">Copy</button>
+      </div>
+      <div id="sdk-files" class="list-stack"></div>
+    </section>
+  </main>
+
+  <!-- Auth Modal -->
+  <div id="auth-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="auth-title">Sign in to MeshX</h3>
+        <button id="auth-close" class="icon-close" type="button">&times;</button>
+      </div>
+      <form id="auth-form" class="modal-form">
+        <input id="auth-name" type="text" placeholder="Full name" class="hidden" />
+        <input id="auth-email" type="email" placeholder="Email address" required />
+        <input id="auth-pass" type="password" placeholder="Password (6+ chars)" required />
+        <button id="auth-submit" type="submit" class="btn-solid full">Sign in</button>
+        <p id="auth-err" class="form-err"></p>
+      </form>
+      <button id="auth-switch" class="switch-link" type="button">Need an account? Create one</button>
+    </div>
+  </div>
+
+  <script src="console.js"></script>
+</body>
+</html>
