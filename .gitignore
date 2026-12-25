@@ -1,4 +1,5 @@
 node_modules/
+.netlify/
 data/store.json
 .env
 *.log
