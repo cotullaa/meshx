@@ -231,53 +231,52 @@ const LAYERS = {
     title: 'Multi-Transport Wire Engine',
     desc: 'Dual-stack UDP/TCP and browser-native listeners encapsulated via multiaddr. Zero-copy buffer pooling, BBR congestion control, and 0-RTT session resumption eliminate head-of-line blocking.',
     points: ['0-RTT Tickets', 'HTTP/3 WebTransport', 'Dual-Stack IPv4/IPv6'],
-    code: `node, err := meshx.New(
-    meshx.Transport(meshx.QUICTransport),
-    meshx.Transport(meshx.WebTransportTransport),
-    meshx.ListenAddrStrings(
-        "/ip4/0.0.0.0/udp/4001/quic-v1",
-        "/ip4/0.0.0.0/udp/4001/quic-v1/webtransport",
-    ),
-)`,
+    code: `cfg := meshx.DefaultConfig("acme/sensors")
+cfg.ListenPort = 4001
+cfg.EnableWebTransport = true
+
+fabric, err := meshx.Open(ctx, cfg)`,
   },
   security: {
-    proto: 'Noise_XX_25519_ChaChaPoly_SHA256 • TLS 1.3',
-    title: 'Cryptographic Transport Security',
-    desc: 'Every session performs mutual authentication bound to self-certifying Ed25519 multihash Peer IDs. Forward-secret AEAD encryption is mandatory across all dials and listeners.',
-    points: ['Noise XX Pattern', 'TLS 1.3 ALPN meshx/1.0', 'Forward Secrecy'],
-    code: `node, err := meshx.New(
-    meshx.Security(meshx.NoiseID, meshx.NewNoise),
-    meshx.Security(meshx.TLSID, meshx.NewTLS),
-)`,
+    proto: 'Noise_XX_25519_ChaChaPoly_SHA256 • mxcap_ ACL',
+    title: 'Cryptographic Transport & ACLs',
+    desc: 'Mutual authentication bound to Ed25519 Peer IDs plus HMAC-SHA256 signed capability tokens that restrict namespaces and peer scopes with automatic expiration.',
+    points: ['Noise XX + TLS 1.3', 'Signed mxcap_ Tokens', 'Namespace Isolation'],
+    code: `tok, err := identity.IssueToken(secret, identity.Claims{
+    Namespace: "acme/*",
+    PeerID:    fabric.ID().String(),
+    Scopes:    []string{"join", "publish", "subscribe"},
+}, 24*time.Hour)`,
   },
   mux: {
-    proto: '/meshx/mux/1.0.0 • Yamux • QUIC Streams',
-    title: 'Framed Stream Multiplexing',
-    desc: 'Multiplex thousands of concurrent bidirectional streams over a single encrypted socket with per-stream flow control windows and Resource Manager admission limits.',
-    points: ['256 KB Flow Windows', 'FD & Memory Quotas', 'Sub-2ms Stream Open'],
-    code: `node, err := meshx.New(
-    meshx.Muxer("/meshx/mux/1.0.0", meshx.YamuxTransport),
-    meshx.WithResourceManager(rcmgr),
-)`,
+    proto: '/meshx/mux/2.5.0 • Yamux • Telemetry Meter',
+    title: 'Framed Multiplexing & Metering',
+    desc: 'Run thousands of concurrent bidirectional streams across a single encrypted socket with built-in atomic counters for per-namespace messages and bytes relayed.',
+    points: ['256 KB Flow Windows', 'Atomic Usage Meter', 'Sub-2ms Stream Open'],
+    code: `fabric.Meter().RecordPublish(len(payload))
+snap := fabric.Meter().Snapshot()
+fmt.Printf("%s: %d msgs / %d bytes\\n",
+    snap.Namespace, snap.MessagesPublished, snap.BytesOut)`,
   },
   routing: {
-    proto: 'Kademlia DHT (k=20, α=3) • AutoNAT v2 • mDNS',
-    title: 'Distributed Routing & Discovery',
-    desc: 'XOR-metric Kademlia overlay guarantees O(log N) peer and content resolution across dynamic churn, paired with TTL provider records, AutoNAT probing, and link-local mDNS.',
-    points: ['XOR Bucket Table', 'AutoNAT Probing', 'Provider TTL Pruning'],
-    code: `dhtNode, err := meshdht.New(ctx, node,
-    meshdht.Mode(meshdht.ModeAutoServer),
-)
-_ = dhtNode.Bootstrap(ctx)`,
+    proto: 'Kademlia DHT (k=20, α=3) • Geo-Fenced Policy',
+    title: 'Policy-Based Overlay Routing',
+    desc: 'XOR-metric Kademlia discovery combined with MeshX regional routing policies so workloads stay within approved geographies and latency budgets.',
+    points: ['Geo-Fence Regions', 'Lowest-RTT Selection', 'AutoNAT v2 Probing'],
+    code: `router, _ := overlay.NewRouter(ctx, fabric, overlay.Policy{
+    AllowedRegions: []string{"ap-south-1", "eu-central-1"},
+    MaxLatencyMS:   40,
+})
+best, _ := router.SelectBestPoP(pops)`,
   },
   pubsub: {
-    proto: 'GossipSub v1.1 (D=6, D_low=4, D_high=12)',
-    title: 'Hardened PubSub Mesh',
-    desc: 'Eclipse- and Sybil-resistant broadcast routing featuring weighted peer scoring, opportunistic mesh grafting, lazy-push IHAVE/IWANT gossip, and topic-isolated fanout.',
-    points: ['Peer Scoring Engine', 'IHAVE / IWANT Gossip', 'Message Deduplication'],
-    code: `ps, err := meshsub.NewGossipSub(ctx, node)
-topic, _ := ps.Join("meshx/telemetry/v1")
-_ = topic.Publish(ctx, []byte("peer-ready"))`,
+    proto: 'GossipSub v1.1 • Offline Store-and-Forward',
+    title: 'Namespaced Channels & Mailbox',
+    desc: 'Eclipse-resistant broadcast channels scoped to your tenant namespace, paired with a bounded offline mailbox ring buffer for intermittent edge and mobile peers.',
+    points: ['Tenant Channels', 'Offline Mailbox Buffer', 'Peer Scoring Engine'],
+    code: `ch, _ := channels.OpenChannel(ctx, fabric, "events")
+_ = ch.Publish(ctx, []byte("sensor-online"))
+buffered := ch.Mailbox().Drain()`,
   },
 };
 
@@ -329,50 +328,56 @@ document.querySelectorAll('.seg-btn').forEach((btn) => {
 
 // ---------- 4. Studio Go SDK Tabs ----------
 const SAMPLES = {
-  quickstart: `package main
+  fabric: `package main
 
 import (
+    "context"
     "fmt"
     "github.com/cotullaa/meshx/sdk"
 )
 
 func main() {
-    node, err := meshx.New()
+    cfg := meshx.DefaultConfig("acme/sensors")
+    fabric, err := meshx.Open(context.Background(), cfg)
     if err != nil {
         panic(err)
     }
-    defer node.Close()
+    defer fabric.Close()
 
-    fmt.Println("Node ID:", node.ID())
-    fmt.Println("Addrs:", node.Addrs())
+    fmt.Println("Fabric ID:", fabric.ID())
+    fmt.Println("Namespace:", fabric.Namespace())
 }`,
-  quic: `node, err := meshx.New(
-    meshx.Transport(quic.NewTransport),
-    meshx.Transport(webtransport.New),
-    meshx.Security(noise.ID, noise.New),
-    meshx.ListenAddrStrings("/ip4/0.0.0.0/udp/443/quic-v1"),
+  acl: `tok, err := identity.IssueToken(secret, identity.Claims{
+    Namespace: "acme/*",
+    PeerID:    fabric.ID().String(),
+    Scopes:    []string{"join", "publish", "subscribe"},
+}, 24*time.Hour)
+
+allowed := identity.AuthorizeNamespace(
+    secret, tok, "acme/telemetry", fabric.ID().String(),
 )`,
-  pubsub: `ps, err := meshsub.NewGossipSub(ctx, node)
+  channel: `ch, err := channels.OpenChannel(ctx, fabric, "events")
 if err != nil {
     return err
 }
-topic, err := ps.Join("meshx/events/v1")
-if err != nil {
-    return err
-}
-return topic.Publish(ctx, []byte("hello meshx"))`,
-  nat: `node, err := meshx.New(
-    meshx.EnableNATService(),
-    meshx.EnableRelay(),
-    meshx.EnableHolePunching(),
-    meshx.NATPortMap(),
-)`,
+_ = ch.Publish(ctx, []byte("node-ready"))
+
+// Drain buffered messages for offline peer catch-up
+missed := ch.Mailbox().Drain()`,
+  policy: `client := cloud.NewClient("https://meshxapi.netlify.app", apiKey)
+pops, _ := client.ListPoPs(ctx)
+
+router, _ := overlay.NewRouter(ctx, fabric, overlay.Policy{
+    AllowedRegions: []string{"ap-south-1", "ap-south-2"},
+    MaxLatencyMS:   25,
+})
+best, _ := router.SelectBestPoP(pops)`,
 };
 
 const codeEl = document.getElementById('code-content');
 const copyBtn = document.getElementById('copy-btn');
 const sdkIndicator = document.getElementById('sdk-indicator');
-let activeTab = 'quickstart';
+let activeTab = 'fabric';
 codeEl.textContent = SAMPLES[activeTab];
 codeEl.classList.add('stage-swap');
 
