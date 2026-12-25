@@ -1259,3 +1259,44 @@ code {
 .duo-tile:hover .tile-photo img {
   transform: scale(1.045);
 }
+
+/* ---------- Fancy Scroll Parallax & 3D Perspective Tilt ---------- */
+.hero #orb-canvas,
+.hero .hero-inner,
+.backbone-svg,
+.tile-photo img,
+.viz-svg,
+.duo-tile .tile-glow,
+.studio-terminal,
+.sdk-frame,
+.matrix-wrap {
+  will-change: transform;
+}
+
+.duo-tile,
+.edition-card,
+.layer-stage {
+  transform-style: preserve-3d;
+}
+
+.tile-photo img {
+  transform: scale(1.14);
+}
+.duo-tile:hover .tile-photo img {
+  transform: scale(1.18);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero #orb-canvas,
+  .hero .hero-inner,
+  .backbone-svg,
+  .tile-photo img,
+  .viz-svg,
+  .duo-tile .tile-glow,
+  .studio-terminal,
+  .sdk-frame,
+  .matrix-wrap {
+    transform: none !important;
+    opacity: 1 !important;
+  }
+}

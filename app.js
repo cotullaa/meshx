@@ -582,3 +582,100 @@ document.querySelectorAll('.duo-tile, .edition-card, .layer-stage').forEach((car
     card.style.setProperty('--my', `${e.clientY - r.top}px`);
   });
 });
+
+// ---------- 9. Fancy Scroll-Linked Parallax & 3D Card Tilt ----------
+(function initParallax() {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  const hero = document.querySelector('.hero');
+  const orb = document.getElementById('orb-canvas');
+  const heroInner = document.querySelector('.hero-inner');
+  const natImg = document.querySelector('.tile-photo img');
+  const vaultSvg = document.querySelector('.viz-svg');
+  const backboneSvg = document.querySelector('.backbone-svg');
+  const glowA = document.querySelector('.glow-a');
+  const glowB = document.querySelector('.glow-b');
+  const depthCards = Array.from(document.querySelectorAll('.studio-terminal, .sdk-frame, .matrix-wrap'));
+
+  let ticking = false;
+  function updateParallax() {
+    ticking = false;
+    const vh = window.innerHeight || 800;
+    const sy = window.scrollY || 0;
+
+    // 1. Hero layered depth drift
+    if (hero && sy < vh * 1.4) {
+      const p = Math.min(1, Math.max(0, sy / vh));
+      if (orb) {
+        orb.style.transform = `translate3d(0, ${sy * 0.34}px, 0) scale(${1 + p * 0.09})`;
+        orb.style.opacity = String(Math.max(0.18, 1 - p * 0.85));
+      }
+      if (heroInner) {
+        heroInner.style.transform = `translate3d(0, ${sy * 0.16}px, 0)`;
+        heroInner.style.opacity = String(Math.max(0, 1 - p * 1.15));
+      }
+    }
+
+    // Helper: signed progress [-1..1] around viewport center
+    const centerProgress = (el) => {
+      const r = el.getBoundingClientRect();
+      return Math.max(-1, Math.min(1, (r.top + r.height / 2 - vh / 2) / vh));
+    };
+
+    // 2. Media & SVG interior parallax
+    if (natImg) {
+      const cp = centerProgress(natImg.parentElement);
+      natImg.style.transform = `translate3d(0, ${cp * -26}px, 0) scale(1.15)`;
+    }
+    if (vaultSvg) {
+      const cp = centerProgress(vaultSvg.parentElement);
+      vaultSvg.style.transform = `translate3d(0, ${cp * 20}px, 0) scale(${1.02 - Math.abs(cp) * 0.04})`;
+    }
+    if (backboneSvg) {
+      const cp = centerProgress(backboneSvg.parentElement);
+      backboneSvg.style.transform = `translate3d(${cp * -22}px, ${cp * 18}px, 0) scale(1.06)`;
+    }
+
+    // 3. Ambient glow counter-drift
+    if (glowA) {
+      const cp = centerProgress(glowA.parentElement);
+      glowA.style.transform = `translate3d(${cp * 24}px, ${cp * -38}px, 0)`;
+    }
+    if (glowB) {
+      const cp = centerProgress(glowB.parentElement);
+      glowB.style.transform = `translate3d(${cp * -24}px, ${cp * 38}px, 0)`;
+    }
+
+    // 4. Subtle float parallax on showcase frames
+    depthCards.forEach((el, idx) => {
+      const cp = centerProgress(el);
+      const dir = idx % 2 === 0 ? 1 : -1;
+      el.style.transform = `translate3d(0, ${cp * 18 * dir}px, 0)`;
+    });
+  }
+
+  window.addEventListener(
+    'scroll',
+    () => {
+      if (!ticking) {
+        ticking = true;
+        requestAnimationFrame(updateParallax);
+      }
+    },
+    { passive: true }
+  );
+  updateParallax();
+
+  // 5. Subtle 3D perspective tilt on glass cards
+  document.querySelectorAll('.duo-tile, .edition-card, .layer-stage').forEach((card) => {
+    card.addEventListener('pointermove', (e) => {
+      const r = card.getBoundingClientRect();
+      const nx = (e.clientX - r.left) / r.width - 0.5;
+      const ny = (e.clientY - r.top) / r.height - 0.5;
+      card.style.transform = `perspective(900px) rotateX(${(-ny * 5).toFixed(2)}deg) rotateY(${(nx * 5).toFixed(2)}deg) translateY(-5px)`;
+    });
+    card.addEventListener('pointerleave', () => {
+      card.style.transform = '';
+    });
+  });
+})();
