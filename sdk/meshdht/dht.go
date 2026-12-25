@@ -5,7 +5,7 @@ import (
 	"context"
 
 	dht "github.com/libp2p/go-libp2p-kad-dht"
-	"github.com/meshx-labs/meshx"
+	"github.com/cotullaa/meshx/sdk"
 )
 
 // DHT aliases the underlying Kademlia distributed hash table instance.

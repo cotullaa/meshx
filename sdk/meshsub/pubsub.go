@@ -5,7 +5,7 @@ import (
 	"context"
 
 	pubsub "github.com/libp2p/go-libp2p-pubsub"
-	"github.com/meshx-labs/meshx"
+	"github.com/cotullaa/meshx/sdk"
 )
 
 // PubSub aliases the MeshX GossipSub router.

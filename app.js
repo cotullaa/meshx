@@ -331,7 +331,7 @@ const SAMPLES = {
 
 import (
     "fmt"
-    "github.com/meshx-labs/meshx"
+    "github.com/cotullaa/meshx/sdk"
 )
 
 func main() {

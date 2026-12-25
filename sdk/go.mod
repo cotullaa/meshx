@@ -1,4 +1,4 @@
-module github.com/meshx-labs/meshx
+module github.com/cotullaa/meshx/sdk
 
 go 1.22
 

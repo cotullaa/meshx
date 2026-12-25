@@ -677,10 +677,10 @@ async function handleApi(req, res, urlObj) {
         url: `/api/sdk/download/${rel}`,
       }));
       return sendJson(res, 200, {
-        module: 'github.com/meshx-labs/meshx',
+        module: 'github.com/cotullaa/meshx/sdk',
         version: '2.4.0',
         goVersion: '1.22+',
-        installCmd: 'go get github.com/meshx-labs/meshx@latest',
+        installCmd: 'go get github.com/cotullaa/meshx/sdk@latest',
         files,
       });
     }

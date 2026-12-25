@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/meshx-labs/meshx"
-	"github.com/meshx-labs/meshx/meshdht"
-	"github.com/meshx-labs/meshx/meshsub"
+	"github.com/cotullaa/meshx/sdk"
+	"github.com/cotullaa/meshx/sdk/meshdht"
+	"github.com/cotullaa/meshx/sdk/meshsub"
 )
 
 func main() {

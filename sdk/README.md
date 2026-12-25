@@ -2,12 +2,12 @@
 
 Zero-trust routing. Infinite topology.
 
-`github.com/meshx-labs/meshx` is a modular peer-to-peer networking SDK for Go with production-ready defaults for QUIC v1, WebTransport, Noise XX, TLS 1.3, Yamux multiplexing, Kademlia DHT, GossipSub v1.1, AutoNAT, Circuit Relay v2, and DCUtR hole punching—plus a built-in REST client for **MeshX Cloud Relay**.
+`github.com/cotullaa/meshx/sdk` is a modular peer-to-peer networking SDK for Go with production-ready defaults for QUIC v1, WebTransport, Noise XX, TLS 1.3, Yamux multiplexing, Kademlia DHT, GossipSub v1.1, AutoNAT, Circuit Relay v2, and DCUtR hole punching—plus a built-in REST client for **MeshX Cloud Relay**.
 
 ## Install
 
 ```bash
-go get github.com/meshx-labs/meshx@latest
+go get github.com/cotullaa/meshx/sdk@latest
 ```
 
 ## Quickstart
@@ -17,7 +17,7 @@ package main
 
 import (
     "fmt"
-    "github.com/meshx-labs/meshx"
+    "github.com/cotullaa/meshx/sdk"
 )
 
 func main() {
@@ -34,9 +34,9 @@ func main() {
 
 ## Packages
 
-- `github.com/meshx-labs/meshx` — Core host facade, production defaults, and `CloudClient`
-- `github.com/meshx-labs/meshx/meshdht` — Kademlia DHT routing
-- `github.com/meshx-labs/meshx/meshsub` — GossipSub v1.1 publish/subscribe
+- `github.com/cotullaa/meshx/sdk` — Core host facade, production defaults, and `CloudClient`
+- `github.com/cotullaa/meshx/sdk/meshdht` — Kademlia DHT routing
+- `github.com/cotullaa/meshx/sdk/meshsub` — GossipSub v1.1 publish/subscribe
 
 ## Cloud Control Plane API
 
