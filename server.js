@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 9090;
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
+const SESSION_SECRET_ENV = process.env.SESSION_SECRET || '';
 const DATA_DIR = path.join(__dirname, 'data');
 const STORE_PATH = path.join(DATA_DIR, 'store.json');
 const SDK_DIR = path.join(__dirname, 'sdk');
@@ -167,15 +169,17 @@ function verifyPassword(password, stored) {
 }
 
 function signSession(userId) {
+  const secret = SESSION_SECRET_ENV || store.secret;
   const payload = Buffer.from(JSON.stringify({ uid: userId, iat: Date.now() })).toString('base64url');
-  const sig = crypto.createHmac('sha256', store.secret).update(payload).digest('base64url');
+  const sig = crypto.createHmac('sha256', secret).update(payload).digest('base64url');
   return `${payload}.${sig}`;
 }
 
 function verifySession(token) {
   if (!token || !token.includes('.')) return null;
+  const secret = SESSION_SECRET_ENV || store.secret;
   const [payload, sig] = token.split('.');
-  const expected = crypto.createHmac('sha256', store.secret).update(payload).digest('base64url');
+  const expected = crypto.createHmac('sha256', secret).update(payload).digest('base64url');
   if (sig.length !== expected.length) return null;
   if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
   try {
@@ -327,16 +331,39 @@ const SDK_FILES = [
   'NOTICE',
 ];
 
-// ---------- API Router ----------
+// ---------- Rate Limiting & API Router ----------
+const rateBuckets = new Map();
+function isRateLimited(ip, scope, limit = 30) {
+  const now = Date.now();
+  const key = `${ip}:${scope}`;
+  const list = (rateBuckets.get(key) || []).filter((ts) => now - ts < 60_000);
+  if (list.length >= limit) {
+    rateBuckets.set(key, list);
+    return true;
+  }
+  list.push(now);
+  rateBuckets.set(key, list);
+  return false;
+}
+
 async function handleApi(req, res, urlObj) {
   const p = urlObj.pathname;
   const method = req.method || 'GET';
+  const reqOrigin = req.headers.origin || '';
+  const clientIp = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'local').toString().split(',')[0].trim();
+  const isHttps = req.headers['x-forwarded-proto'] === 'https' || process.env.NODE_ENV === 'production';
+  const secureAttr = isHttps ? '; Secure' : '';
 
-  // CORS for API integrations
-  res.setHeader('Access-Control-Allow-Origin', req.headers.origin || '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,DELETE,OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization');
-  res.setHeader('Access-Control-Allow-Credentials', 'true');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+
+  if (reqOrigin && (ALLOWED_ORIGINS.length === 0 || ALLOWED_ORIGINS.includes(reqOrigin))) {
+    res.setHeader('Access-Control-Allow-Origin', reqOrigin);
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
+    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,DELETE,OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization');
+  }
   if (method === 'OPTIONS') {
     res.writeHead(204);
     res.end();
@@ -385,6 +412,7 @@ async function handleApi(req, res, urlObj) {
 
     // Auth: Register
     if (p === '/api/auth/register' && method === 'POST') {
+      if (isRateLimited(clientIp, 'auth', 20)) return sendJson(res, 429, { error: 'Too many requests. Try again shortly.' });
       const body = await readJsonBody(req);
       const name = String(body.name || '').trim();
       const email = String(body.email || '').trim().toLowerCase();
@@ -410,12 +438,13 @@ async function handleApi(req, res, urlObj) {
         res,
         201,
         { user: sanitizeUser(user), token },
-        { 'Set-Cookie': `meshx_session=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=604800` }
+        { 'Set-Cookie': `meshx_session=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=604800${secureAttr}` }
       );
     }
 
     // Auth: Login
     if (p === '/api/auth/login' && method === 'POST') {
+      if (isRateLimited(clientIp, 'auth', 20)) return sendJson(res, 429, { error: 'Too many requests. Try again shortly.' });
       const body = await readJsonBody(req);
       const email = String(body.email || '').trim().toLowerCase();
       const password = String(body.password || '');
@@ -428,7 +457,7 @@ async function handleApi(req, res, urlObj) {
         res,
         200,
         { user: sanitizeUser(user), token },
-        { 'Set-Cookie': `meshx_session=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=604800` }
+        { 'Set-Cookie': `meshx_session=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=604800${secureAttr}` }
       );
     }
 
@@ -438,7 +467,7 @@ async function handleApi(req, res, urlObj) {
         res,
         200,
         { ok: true },
-        { 'Set-Cookie': 'meshx_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0' }
+        { 'Set-Cookie': `meshx_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${secureAttr}` }
       );
     }
 
@@ -601,6 +630,7 @@ async function handleApi(req, res, urlObj) {
 
     // PubSub Publish (allows signed-in user, valid API key, or public demo topic meshx/public/*)
     if (p === '/api/pubsub/publish' && method === 'POST') {
+      if (isRateLimited(clientIp, 'pubsub', 60)) return sendJson(res, 429, { error: 'Rate limit reached.' });
       const body = await readJsonBody(req);
       const topic = String(body.topic || 'meshx/public/events').trim().slice(0, 80);
       const auth = getAuthContext(req);
@@ -642,6 +672,7 @@ async function handleApi(req, res, urlObj) {
 
     // Enterprise Contact Inquiry
     if (p === '/api/contact' && method === 'POST') {
+      if (isRateLimited(clientIp, 'contact', 10)) return sendJson(res, 429, { error: 'Too many inquiries. Try later.' });
       const body = await readJsonBody(req);
       const name = String(body.name || '').trim();
       const email = String(body.email || '').trim();
