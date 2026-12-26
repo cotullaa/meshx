@@ -49,6 +49,7 @@
       </p>
       <div class="hero-actions">
         <a href="/console" class="pill-btn solid">Launch Console</a>
+        <a href="#demo" class="pill-btn outline">View Demo</a>
         <a href="#stack" class="pill-btn outline">How it works</a>
         <a href="#editions" class="pill-btn outline">Pricing</a>
       </div>
@@ -56,6 +57,52 @@
     <a href="#stack" class="scroll-cue" aria-label="Scroll to architecture">
       <span></span>
     </a>
+  </section>
+
+  <!-- 1b. Interactive Product Demo Showcase -->
+  <section id="demo" class="band-dark section-pad demo-band">
+    <div class="container reveal">
+      <div class="center">
+        <p class="section-label">Product Demo</p>
+        <h2 class="display-h2">Everything you get, live right now.</h2>
+        <p class="lead">
+          Explore the real MeshX control plane, test live peer-to-peer APIs, watch the promo reel,
+          or pull the Go SDK—no credit card or signup required to start.
+        </p>
+      </div>
+
+      <div class="demo-grid">
+        <article class="demo-card">
+          <span class="demo-badge">CONTROL PLANE</span>
+          <h3>Cloud Console</h3>
+          <p>Provision edge nodes, generate SHA-256 hashed <code>mx_live_</code> API keys, issue expiring ACL capability tokens, register webhooks, and inspect 18 global relay PoPs.</p>
+          <a href="/console" class="pill-btn solid full">Open Console →</a>
+        </article>
+
+        <article class="demo-card">
+          <span class="demo-badge">LIVE API</span>
+          <h3>PubSub Event Bus</h3>
+          <p>Send a real message through the MeshX serverless API (<code>POST /api/pubsub/publish</code>) and watch it broadcast to connected console tabs.</p>
+          <form id="demo-pub-form" class="demo-pub-form">
+            <input id="demo-pub-input" type="text" placeholder="Type a test message..." required />
+            <button type="submit" class="pill-btn solid">Send</button>
+          </form>
+          <p id="demo-pub-status" class="demo-pub-status"></p>
+        </article>
+
+        <article class="demo-card">
+          <span class="demo-badge">MEDIA STUDIO</span>
+          <h3>HD Promo Reel</h3>
+          <p>Preview a 5-scene, 60 FPS animated showcase in 9:16 vertical or 16:9 widescreen and export a watermark-free <code>.webm</code> video straight from your browser.</p>
+          <a href="/reel" class="pill-btn outline full">Watch &amp; Export Reel →</a>
+        </article>
+      </div>
+
+      <div class="demo-sdk-strip">
+        <span>Included Go SDK <code>v2.5.0</code>: Fabric · ACL Tokens · Geo-Fenced Routing · Offline Mailbox · Metering</span>
+        <code>go get github.com/cotullaa/meshx/sdk@v2.5.0</code>
+      </div>
+    </div>
   </section>
 
   <!-- 2. Architecture — Crisp Light Studio Band -->

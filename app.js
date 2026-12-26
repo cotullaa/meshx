@@ -679,3 +679,30 @@ document.querySelectorAll('.duo-tile, .edition-card, .layer-stage').forEach((car
     });
   });
 })();
+
+// ---------- 10. Interactive Demo PubSub Form ----------
+const demoPubForm = document.getElementById('demo-pub-form');
+const demoPubInput = document.getElementById('demo-pub-input');
+const demoPubStatus = document.getElementById('demo-pub-status');
+
+if (demoPubForm) {
+  demoPubForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const text = demoPubInput.value.trim();
+    if (!text) return;
+    demoPubStatus.textContent = 'Publishing...';
+    try {
+      const res = await fetch('/api/pubsub/publish', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ topic: 'meshx/public/events', payload: { text } }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      demoPubStatus.textContent = `✓ Sent to meshx/public/events (${data.message?.id || 'ok'})`;
+      demoPubInput.value = '';
+    } catch (err) {
+      demoPubStatus.textContent = err.message || 'Publish failed';
+    }
+  });
+}
