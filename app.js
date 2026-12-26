@@ -224,13 +224,13 @@ const observer = new IntersectionObserver(
 );
 document.querySelectorAll('.reveal').forEach((el) => observer.observe(el));
 
-// ---------- 3. Segmented Architecture Explorer (Plain English) ----------
+// ---------- 3. Segmented Architecture Explorer (Balanced Tech + Clarity) ----------
 const LAYERS = {
   transport: {
-    proto: 'Step 1 · Under the hood: QUIC & WebTransport',
-    title: 'Fast, Direct Connections',
-    desc: 'MeshX links phones, laptops, servers, and web browsers straight together—even over shaky Wi-Fi or mobile data—so your apps feel instant.',
-    points: ['Works on Mobile & Web', 'Instant Reconnect', 'No Setup Headaches'],
+    proto: 'QUIC v1 · WebTransport · WebSockets · TCP',
+    title: 'Fast, Direct Transports',
+    desc: 'Connect apps, servers, and browsers directly over modern UDP and TCP protocols—with fast 0-RTT reconnects even across flaky Wi-Fi or mobile networks.',
+    points: ['0-RTT Resumption', 'Browser Native', 'IPv4 / IPv6'],
     code: `cfg := meshx.DefaultConfig("acme/sensors")
 cfg.ListenPort = 4001
 cfg.EnableWebTransport = true
@@ -238,10 +238,10 @@ cfg.EnableWebTransport = true
 fabric, err := meshx.Open(ctx, cfg)`,
   },
   security: {
-    proto: 'Step 2 · Under the hood: Noise XX & Access Tokens',
-    title: 'Private by Default',
-    desc: 'Every device proves who it is before sharing anything. Messages are locked automatically, and temporary access passes control who can join your network.',
-    points: ['Bank-Grade Encryption', 'Verified Devices', 'Expiring Access Passes'],
+    proto: 'Noise XX · TLS 1.3 · Signed ACL Tokens',
+    title: 'Zero-Trust Peer Security',
+    desc: 'Every peer is authenticated by its cryptographic Peer ID and encrypted end-to-end by default. Expiring capability tokens control who can join each namespace.',
+    points: ['Ed25519 Peer IDs', 'End-to-End Encrypted', 'Expiring ACL Tokens'],
     code: `tok, err := identity.IssueToken(secret, identity.Claims{
     Namespace: "acme/*",
     PeerID:    fabric.ID().String(),
@@ -249,20 +249,20 @@ fabric, err := meshx.Open(ctx, cfg)`,
 }, 24*time.Hour)`,
   },
   mux: {
-    proto: 'Step 3 · Under the hood: Multiplexing & Metering',
-    title: 'Many Chats, One Lane',
-    desc: 'Your app can send thousands of updates at the exact same time without them waiting in line—and built-in counters show exactly how much data you use.',
-    points: ['Zero Bottlenecks', 'Live Usage Tracking', 'Built for Growth'],
+    proto: 'Yamux · Native QUIC Streams · Metering',
+    title: 'Parallel Stream Multiplexing',
+    desc: 'Run thousands of concurrent streams over a single encrypted peer-to-peer connection without blocking—paired with live bandwidth and message metering.',
+    points: ['No Head-of-Line Blocking', 'Live Usage Meter', 'Low Overhead'],
     code: `fabric.Meter().RecordPublish(len(payload))
 snap := fabric.Meter().Snapshot()
 fmt.Printf("%s: %d msgs / %d bytes\\n",
     snap.Namespace, snap.MessagesPublished, snap.BytesOut)`,
   },
   routing: {
-    proto: 'Step 4 · Under the hood: Smart Discovery & Regions',
-    title: 'Finds the Fastest Path',
-    desc: 'Devices automatically discover each other anywhere in the world. Need data to stay in Europe or India? Just pick the allowed regions.',
-    points: ['Auto-Discovery', 'Keep Data Regional', 'Lowest Delay First'],
+    proto: 'Kademlia DHT · AutoNAT · Geo-Fence Policy',
+    title: 'Peer Discovery & Smart Routing',
+    desc: 'Peers locate each other automatically across the globe via a distributed Kademlia DHT, while regional routing policies keep traffic inside approved regions.',
+    points: ['Auto-Discovery', 'Regional Geo-Fencing', 'Lowest-RTT Routing'],
     code: `router, _ := overlay.NewRouter(ctx, fabric, overlay.Policy{
     AllowedRegions: []string{"ap-south-1", "eu-central-1"},
     MaxLatencyMS:   40,
@@ -270,10 +270,10 @@ fmt.Printf("%s: %d msgs / %d bytes\\n",
 best, _ := router.SelectBestPoP(pops)`,
   },
   pubsub: {
-    proto: 'Step 5 · Under the hood: Group Channels & Mailbox',
-    title: 'Never Miss a Message',
-    desc: 'Broadcast live updates to groups of devices in real time. If a phone or sensor loses signal, MeshX holds recent messages until it comes back online.',
-    points: ['Instant Group Updates', 'Offline Message Hold', 'Spam Protection'],
+    proto: 'GossipSub v1.1 · Offline Mailbox',
+    title: 'Scalable Group Messaging',
+    desc: 'Broadcast real-time updates to thousands of peers with built-in spam scoring. A store-and-forward mailbox holds missed messages when a peer drops offline.',
+    points: ['Real-Time Fanout', 'Offline Mailbox', 'Peer Scoring'],
     code: `ch, _ := channels.OpenChannel(ctx, fabric, "events")
 _ = ch.Publish(ctx, []byte("sensor-online"))
 buffered := ch.Mailbox().Drain()`,
