@@ -8,13 +8,13 @@ const STORE_PATH = '/tmp/meshx-store.json';
 const PLANS = [
   {
     id: 'open',
-    name: 'Open Core',
+    name: 'Starter (Open Core)',
     priceMonthly: 0,
     maxNodes: 5,
     maxKeys: 3,
     monthlyMessages: 100_000,
     sla: 'Community',
-    features: ['QUIC, WebTransport & TCP', 'Noise XX & TLS 1.3', 'Kademlia DHT & GossipSub'],
+    features: ['MeshX Go SDK & QUIC/WebTransport', 'Noise XX & TLS 1.3 encryption', 'In-memory offline mailbox'],
   },
   {
     id: 'cloud',
@@ -24,17 +24,17 @@ const PLANS = [
     maxKeys: 25,
     monthlyMessages: 25_000_000,
     sla: '99.95% Uptime SLA',
-    features: ['18 global low-latency PoPs', 'Managed bootstrap nodes', 'Priority AutoNAT & Relay v2'],
+    features: ['Priority 18 global relay PoPs', '30-day persistent offline mailbox', 'Webhook retries, DLQ & team RBAC'],
   },
   {
     id: 'dedicated',
-    name: 'Dedicated Fabric',
+    name: 'Enterprise',
     priceMonthly: 1490,
     maxNodes: 500,
     maxKeys: 100,
     monthlyMessages: 500_000_000,
     sla: '99.99% Custom SLA',
-    features: ['VPC & air-gapped deploys', 'Custom transport tuning', 'Dedicated core engineering'],
+    features: ['Private VPC & air-gapped relays', 'SAML/OIDC SSO & immutable audit logs', 'Hard geo-fencing (DPDP / GDPR)'],
   },
 ];
 

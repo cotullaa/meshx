@@ -1424,3 +1424,7 @@ code {
 @media (max-width: 860px) {
   .demo-grid { grid-template-columns: 1fr; }
 }
+
+.compare-wrap {
+  margin-top: 32px;
+}
